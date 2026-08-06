@@ -1,0 +1,30 @@
+{
+  "name": "micro-food",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "private": true,
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present run start:dev",
+    "start": "pnpm -r --parallel --if-present run start",
+    "start:prod": "pnpm -r --parallel --if-present run start:prod",
+    "dev:gateway": "pnpm --filter @food/api-gateway start:dev",
+    "dev:auth": "pnpm --filter @food/auth-service start:dev",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "lint": "pnpm -r lint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.9.6"
+  }
+}
