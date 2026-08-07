@@ -1,4 +1,8 @@
-node_modules
-dist
-coverage
-.pnpm-store
+node_modules/
+dist/
+**/dist/
+coverage/
+**/coverage/
+.pnpm-store/
+pnpm-lock.yaml
+packages/contracts/src/generated/

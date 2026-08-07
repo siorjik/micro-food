@@ -1,0 +1,36 @@
+{
+  "name": "@food/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist",
+    "proto"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    },
+    "./auth": {
+      "types": "./dist/auth.d.ts",
+      "import": "./dist/auth.js",
+      "require": "./dist/auth.js"
+    },
+    "./auth.proto": "./proto/auth.proto"
+  },
+  "scripts": {
+    "generate": "grpc_tools_node_protoc -I=proto --ts_proto_out=src/generated --ts_proto_opt=nestJs=true,esModuleInterop=true,importSuffix=.js proto/auth.proto",
+    "build": "pnpm run generate && tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@nestjs/microservices": "^11.1.28",
+    "rxjs": "^7.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.3"
+  }
+}
