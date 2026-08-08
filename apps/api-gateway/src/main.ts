@@ -24,6 +24,7 @@ async function bootstrap() {
     .setDescription('Public HTTP API for the Micro Food platform')
     .setVersion('1.0')
     .addTag('Auth')
+    .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'access-token')
     .build()
   const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig)
 

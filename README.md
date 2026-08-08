@@ -42,6 +42,9 @@ Create `apps/api-gateway/.env`:
 ```dotenv
 PORT=8080
 AUTH_GRPC_URL=localhost:5051
+JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
 ```
 
 Create `apps/auth-service/.env`:
@@ -49,14 +52,25 @@ Create `apps/auth-service/.env`:
 ```dotenv
 AUTH_GRPC_URL=0.0.0.0:5051
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/micro_food
+JWT_ACCESS_PRIVATE=<base64-encoded-P-256-private-key>
+ACCESS_TOKEN_TTL_SECONDS=900
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
 ```
 
-| Variable        | App          | Description                                  | Default          |
-| --------------- | ------------ | -------------------------------------------- | ---------------- |
-| `PORT`          | API gateway  | Public HTTP port                             | `8080`           |
-| `AUTH_GRPC_URL` | API gateway  | Address used to reach the auth service       | `localhost:5051` |
-| `AUTH_GRPC_URL` | Auth service | Address on which the gRPC server listens     | `0.0.0.0:5051`   |
-| `DATABASE_URL`  | Auth service | PostgreSQL connection string used by Drizzle | Required         |
+| Variable                   | App          | Description                                        | Default           |
+| -------------------------- | ------------ | -------------------------------------------------- | ----------------- |
+| `PORT`                     | API gateway  | Public HTTP port                                   | `8080`            |
+| `AUTH_GRPC_URL`            | API gateway  | Address used to reach the auth service             | `localhost:5051`  |
+| `AUTH_GRPC_URL`            | Auth service | Address on which the gRPC server listens           | `0.0.0.0:5051`    |
+| `DATABASE_URL`             | Auth service | PostgreSQL connection string used by Drizzle       | Required          |
+| `JWT_ACCESS_PRIVATE`       | Auth service | Base64 P-256 private key used to sign access JWTs  | Required          |
+| `JWT_ACCESS_PUBLIC`        | API gateway  | Base64 P-256 public key used to verify access JWTs | Required          |
+| `ACCESS_TOKEN_TTL_SECONDS` | Auth service | Access-token lifetime in seconds                   | Required          |
+| `JWT_ISSUER`               | Both         | Expected JWT issuer                                | `micro-food-auth` |
+| `JWT_AUDIENCE`             | Both         | Expected JWT audience                              | `micro-food-api`  |
+
+The private value belongs only in the auth service environment; the API Gateway receives the matching public value.
 
 The API gateway should use a reachable auth-service host. `localhost` is appropriate when both apps run directly on the same machine; containerized deployments should use the auth service's network hostname instead.
 
@@ -108,7 +122,14 @@ curl --request POST http://localhost:8080/api/v1/auth/login \
   --data '{"email":"user@example.com","password":"password1"}'
 ```
 
-Successful login returns the authenticated user's public fields. Invalid credentials return the same `401 Unauthorized` response whether the email or password is incorrect.
+Successful login returns the authenticated user's public fields nested under `user`, together with an ES256 access token. Invalid credentials return the same `401 Unauthorized` response whether the email or password is incorrect.
+
+Verify the access token through the protected endpoint:
+
+```bash
+curl http://localhost:8080/api/v1/auth/me \
+  --header 'Authorization: Bearer <access-token>'
+```
 
 Interactive OpenAPI documentation for the API Gateway is available at:
 

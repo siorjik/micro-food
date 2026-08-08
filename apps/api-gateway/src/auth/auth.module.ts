@@ -1,12 +1,15 @@
 import { Module } from '@nestjs/common'
 import { ClientsModule, Transport } from '@nestjs/microservices'
+import { PassportModule } from '@nestjs/passport'
 import { AUTH_PROTO_PATH, AUTH_V1_PACKAGE_NAME } from '@food/contracts/auth'
 import { AUTH_GRPC_CLIENT } from './auth.constants'
 import { AuthService } from './auth.service'
 import { AuthController } from './auth.controller'
+import { JwtStrategy } from './jwt.strategy'
 
 @Module({
   imports: [
+    PassportModule.register({ defaultStrategy: 'jwt' }),
     ClientsModule.register([
       {
         name: AUTH_GRPC_CLIENT,
@@ -20,6 +23,6 @@ import { AuthController } from './auth.controller'
     ])
   ],
   controllers: [AuthController],
-  providers: [AuthService]
+  providers: [AuthService, JwtStrategy]
 })
 export class AuthModule {}

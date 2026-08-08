@@ -38,6 +38,12 @@ export interface LoginRequest {
 }
 
 export interface LoginResponse {
+  user: AuthUser | undefined;
+  accessToken: string;
+  expiresIn: number;
+}
+
+export interface AuthUser {
   id: string;
   email: string;
   name: string;

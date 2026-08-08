@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
-import type { CheckResponse, LoginResponse, RegisterResponse } from '@food/contracts/auth'
+import type { AuthUser, CheckResponse, LoginResponse, RegisterResponse } from '@food/contracts/auth'
 
 export class CheckResponseDto implements CheckResponse {
   @ApiProperty({ example: 'auth-service' })
@@ -26,7 +26,7 @@ export class RegisterResponseDto implements RegisterResponse {
   createdAt!: string
 }
 
-export class LoginResponseDto implements LoginResponse {
+export class UserResponseDto implements AuthUser {
   @ApiProperty({ format: 'uuid', example: 'b939fc60-8128-4557-9987-abb9c1c27ca5' })
   id!: string
 
@@ -41,4 +41,26 @@ export class LoginResponseDto implements LoginResponse {
 
   @ApiProperty({ format: 'date-time', example: '2026-08-08T10:00:00.000Z' })
   createdAt!: string
+}
+
+export class LoginResponseDto implements LoginResponse {
+  @ApiProperty({ type: UserResponseDto })
+  user!: UserResponseDto
+
+  @ApiProperty({ description: 'ES256 JWT access token' })
+  accessToken!: string
+
+  @ApiProperty({ example: 900, description: 'Access-token lifetime in seconds' })
+  expiresIn!: number
+}
+
+export class AuthenticatedUserDto {
+  @ApiProperty({ format: 'uuid', example: 'b939fc60-8128-4557-9987-abb9c1c27ca5' })
+  id!: string
+
+  @ApiProperty({ example: 'user@example.com' })
+  email!: string
+
+  @ApiProperty({ example: 'customer', enum: ['customer', 'admin', 'kitchen'] })
+  role!: string
 }

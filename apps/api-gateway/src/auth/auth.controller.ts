@@ -1,6 +1,7 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Req, UseGuards } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiOkResponse,
@@ -10,10 +11,17 @@ import {
 } from '@nestjs/swagger'
 import { type CheckResponse, type LoginResponse, type RegisterResponse } from '@food/contracts/auth'
 import { type Observable } from 'rxjs'
+import type { Request } from 'express'
 import { AuthService } from './auth.service'
-import { CheckResponseDto, LoginResponseDto, RegisterResponseDto } from './dto/auth-response.dto'
+import type { AuthenticatedUser } from './access-token.types'
+import { AuthenticatedUserDto, CheckResponseDto, LoginResponseDto, RegisterResponseDto } from './dto/auth-response.dto'
 import { LoginDto } from './dto/login.dto'
 import { RegisterDto } from './dto/register.dto'
+import { JwtAuthGuard } from './jwt-auth.guard'
+
+interface AuthenticatedRequest extends Request {
+  user: AuthenticatedUser
+}
 
 @ApiTags('auth')
 @Controller('auth')
@@ -44,5 +52,15 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'Email or password is invalid' })
   login(@Body() request: LoginDto): Observable<LoginResponse> {
     return this.authService.login(request)
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('access-token')
+  @ApiOperation({ summary: 'Get the authenticated access-token identity' })
+  @ApiOkResponse({ type: AuthenticatedUserDto })
+  @ApiUnauthorizedResponse({ description: 'Access token is missing, invalid, or expired' })
+  me(@Req() request: AuthenticatedRequest): AuthenticatedUser {
+    return request.user
   }
 }

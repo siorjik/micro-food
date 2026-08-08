@@ -35,6 +35,12 @@ message LoginRequest {
 }
 
 message LoginResponse {
+  AuthUser user = 1;
+  string access_token = 2;
+  int32 expires_in = 3;
+}
+
+message AuthUser {
   string id = 1;
   string email = 2;
   string name = 3;
