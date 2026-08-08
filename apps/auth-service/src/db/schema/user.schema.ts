@@ -35,3 +35,7 @@ export const users = authSchema.table('users', {
     .notNull()
     .defaultNow()
 })
+
+export type User = typeof users.$inferSelect
+export type NewUser = typeof users.$inferInsert
+export type UserRole = User['role']

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { ClientsModule, Transport } from '@nestjs/microservices'
 import { AUTH_PROTO_PATH, AUTH_V1_PACKAGE_NAME } from '@food/contracts/auth'
+import { AUTH_GRPC_CLIENT } from './auth.constants'
 import { AuthService } from './auth.service'
 import { AuthController } from './auth.controller'
 
@@ -8,7 +9,7 @@ import { AuthController } from './auth.controller'
   imports: [
     ClientsModule.register([
       {
-        name: AUTH_V1_PACKAGE_NAME,
+        name: AUTH_GRPC_CLIENT,
         transport: Transport.GRPC,
         options: {
           package: AUTH_V1_PACKAGE_NAME,

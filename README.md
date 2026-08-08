@@ -1,0 +1,223 @@
+# Micro Food
+
+Micro Food is a pnpm monorepo for a food-platform backend built with NestJS microservices. External clients communicate with the HTTP API gateway, while internal services communicate through gRPC contracts shared by the workspace.
+
+## Architecture
+
+| Workspace            | Description                                                               | Default address                |
+| -------------------- | ------------------------------------------------------------------------- | ------------------------------ |
+| `@food/api-gateway`  | Public HTTP entry point. Converts HTTP requests into internal gRPC calls. | `http://localhost:8080/api/v1` |
+| `@food/auth-service` | Authentication microservice and owner of the `auth` PostgreSQL schema.    | `localhost:5051` (gRPC)        |
+| `@food/contracts`    | Shared protobuf definitions and generated TypeScript/NestJS types.        | Not a runnable service         |
+
+Current request flow:
+
+```text
+HTTP client
+    -> GET /api/v1/auth/check
+    -> API Gateway
+    -> AuthService.Check (gRPC)
+    -> Auth Service
+```
+
+## Requirements
+
+- Node.js 24 or newer
+- pnpm 11.20.0
+- PostgreSQL
+
+Enable the package manager declared by the project and install dependencies:
+
+```bash
+corepack enable
+pnpm install
+```
+
+## Application settings
+
+Environment files are app-specific and excluded from Git.
+
+Create `apps/api-gateway/.env`:
+
+```dotenv
+PORT=8080
+AUTH_GRPC_URL=localhost:5051
+```
+
+Create `apps/auth-service/.env`:
+
+```dotenv
+AUTH_GRPC_URL=0.0.0.0:5051
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/micro_food
+```
+
+| Variable        | App          | Description                                  | Default          |
+| --------------- | ------------ | -------------------------------------------- | ---------------- |
+| `PORT`          | API gateway  | Public HTTP port                             | `8080`           |
+| `AUTH_GRPC_URL` | API gateway  | Address used to reach the auth service       | `localhost:5051` |
+| `AUTH_GRPC_URL` | Auth service | Address on which the gRPC server listens     | `0.0.0.0:5051`   |
+| `DATABASE_URL`  | Auth service | PostgreSQL connection string used by Drizzle | Required         |
+
+The API gateway should use a reachable auth-service host. `localhost` is appropriate when both apps run directly on the same machine; containerized deployments should use the auth service's network hostname instead.
+
+## Development
+
+Start all services from the repository root:
+
+```bash
+pnpm dev
+```
+
+Start one service:
+
+```bash
+pnpm dev:gateway
+pnpm dev:auth
+```
+
+Check the current HTTP-to-gRPC integration:
+
+```bash
+curl http://localhost:8080/api/v1/auth/check
+```
+
+Expected response:
+
+```json
+{
+  "service": "auth-service",
+  "status": "ok"
+}
+```
+
+Register a customer:
+
+```bash
+curl --request POST http://localhost:8080/api/v1/auth/register \
+  --header 'Content-Type: application/json' \
+  --data '{"email":"user@example.com","name":"Test User","password":"password1"}'
+```
+
+Registration is validated with NestJS `ValidationPipe` and `class-validator`, normalizes the email to lowercase, hashes the password with Argon2, and creates a user with the `customer` role. Passwords must be 8–128 characters.
+
+Interactive OpenAPI documentation for the API Gateway is available at:
+
+```text
+http://localhost:8080/docs
+```
+
+## Database and migrations
+
+The auth service uses PostgreSQL through Drizzle ORM. `DatabaseModule` provides a typed Drizzle connection through NestJS dependency injection and closes the PostgreSQL pool during application shutdown.
+
+Drizzle does not create the PostgreSQL database itself. Create `micro_food` first, or use another existing database and update `DATABASE_URL`:
+
+```bash
+createdb micro_food
+```
+
+Apply pending migrations from the repository root:
+
+```bash
+pnpm --filter @food/auth-service db:migrate
+```
+
+Create a named custom migration:
+
+```bash
+pnpm --filter @food/auth-service db:generate create-users
+```
+
+The migration name is required. Because generation uses `--custom`, Drizzle creates the migration file but its SQL must be filled manually.
+
+Open Drizzle Studio:
+
+```bash
+pnpm --filter @food/auth-service db:studio
+```
+
+Database-related files:
+
+```text
+apps/auth-service/
+├── drizzle.config.ts
+├── drizzle/                  # SQL migrations and Drizzle metadata
+└── src/db/
+    ├── database.module.ts    # NestJS providers and pool lifecycle
+    ├── database.ts           # Typed Drizzle client factory
+    └── schema/               # Drizzle table definitions
+```
+
+To inject the database into a NestJS provider:
+
+```ts
+import { Inject, Injectable } from '@nestjs/common'
+import { DATABASE_CONNECTION, type Database } from '../db'
+
+@Injectable()
+export class UserRepository {
+  constructor(
+    @Inject(DATABASE_CONNECTION)
+    private readonly db: Database
+  ) {}
+}
+```
+
+The module containing that provider must import `DatabaseModule`.
+
+## gRPC contracts
+
+The source contract is `packages/contracts/proto/auth.proto`. Generated code belongs in `packages/contracts/src/generated` and should not be edited manually.
+
+After changing a `.proto` file, regenerate and build the contracts:
+
+```bash
+pnpm contracts:generate
+pnpm contracts:build
+```
+
+Applications import the public package entry point:
+
+```ts
+import { AUTH_SERVICE_NAME, type CheckResponse } from '@food/contracts/auth'
+```
+
+Do not import from `@food/contracts/src` or `src/generated`; package exports intentionally hide those implementation paths.
+
+## Common commands
+
+Run these commands from the repository root:
+
+| Command                   | Description                                  |
+| ------------------------- | -------------------------------------------- |
+| `pnpm dev`                | Start all runnable apps in watch mode        |
+| `pnpm start`              | Start all runnable apps                      |
+| `pnpm build`              | Build all workspaces in dependency order     |
+| `pnpm test`               | Run workspace test suites                    |
+| `pnpm lint`               | Run workspace linters                        |
+| `pnpm format`             | Format the repository with Prettier          |
+| `pnpm format:check`       | Check formatting without changing files      |
+| `pnpm contracts:generate` | Regenerate TypeScript code from protobuf     |
+| `pnpm contracts:build`    | Regenerate and compile the contracts package |
+
+For a production-style local start:
+
+```bash
+pnpm build
+pnpm start:prod
+```
+
+## Repository layout
+
+```text
+micro-food/
+├── apps/
+│   ├── api-gateway/
+│   └── auth-service/
+├── packages/
+│   └── contracts/
+├── package.json
+└── pnpm-workspace.yaml
+```
+
+New microservices should be added under `apps/`; shared runtime libraries and contracts belong under `packages/`.

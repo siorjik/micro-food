@@ -4,6 +4,7 @@ package auth.v1;
 
 service AuthService {
   rpc Check (CheckRequest) returns (CheckResponse);
+  rpc Register (RegisterRequest) returns (RegisterResponse);
 }
 
 message CheckRequest {}
@@ -11,4 +12,18 @@ message CheckRequest {}
 message CheckResponse {
   string service = 1;
   string status = 2;
+}
+
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+  string name = 3;
+}
+
+message RegisterResponse {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  string role = 4;
+  string created_at = 5;
 }

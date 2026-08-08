@@ -18,19 +18,37 @@ export interface CheckResponse {
   status: string;
 }
 
+export interface RegisterRequest {
+  email: string;
+  password: string;
+  name: string;
+}
+
+export interface RegisterResponse {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  createdAt: string;
+}
+
 export const AUTH_V1_PACKAGE_NAME = "auth.v1";
 
 export interface AuthServiceClient {
   check(request: CheckRequest): Observable<CheckResponse>;
+
+  register(request: RegisterRequest): Observable<RegisterResponse>;
 }
 
 export interface AuthServiceController {
   check(request: CheckRequest): Promise<CheckResponse> | Observable<CheckResponse> | CheckResponse;
+
+  register(request: RegisterRequest): Promise<RegisterResponse> | Observable<RegisterResponse> | RegisterResponse;
 }
 
 export function AuthServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["check"];
+    const grpcMethods: string[] = ["check", "register"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("AuthService", method)(constructor.prototype[method], method, descriptor);

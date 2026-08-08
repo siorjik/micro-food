@@ -1,5 +1,6 @@
 import 'dotenv/config'
 
+import { ValidationPipe } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { AppModule } from './app.module'
 import { type MicroserviceOptions, Transport } from '@nestjs/microservices'
@@ -14,6 +15,13 @@ async function bootstrap() {
       url: process.env.AUTH_GRPC_URL ?? '0.0.0.0:5051'
     }
   })
+  app.useGlobalPipes(
+    new ValidationPipe({
+      transform: true,
+      whitelist: true,
+      forbidNonWhitelisted: true
+    })
+  )
   app.enableShutdownHooks()
   await app.listen()
 
