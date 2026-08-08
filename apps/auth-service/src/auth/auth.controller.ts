@@ -3,9 +3,11 @@ import {
   type AuthServiceController,
   AuthServiceControllerMethods,
   type CheckResponse,
+  type LoginResponse,
   type RegisterResponse
 } from '@food/contracts/auth'
 import { AuthService } from './auth.service'
+import { LoginDto } from './dto/login.dto'
 import { RegisterDto } from './dto/register.dto'
 
 @Controller()
@@ -19,5 +21,9 @@ export class AuthController implements AuthServiceController {
 
   register(request: RegisterDto): Promise<RegisterResponse> {
     return this.authService.register(request)
+  }
+
+  login(request: LoginDto): Promise<LoginResponse> {
+    return this.authService.login(request)
   }
 }

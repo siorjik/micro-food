@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { eq } from 'drizzle-orm'
 import { DATABASE_CONNECTION, type Database } from '../db'
 import { type NewUser, type User, users } from '../db/schema'
 
@@ -17,6 +18,12 @@ export class UserRepository {
       role: users.role,
       createdAt: users.createdAt
     })
+
+    return user
+  }
+
+  async findByEmail(email: string): Promise<User | undefined> {
+    const [user] = await this.db.select().from(users).where(eq(users.email, email)).limit(1)
 
     return user
   }

@@ -5,6 +5,7 @@ import {
   Injectable,
   InternalServerErrorException,
   ServiceUnavailableException,
+  UnauthorizedException,
   type OnModuleInit
 } from '@nestjs/common'
 import { status } from '@grpc/grpc-js'
@@ -14,6 +15,8 @@ import {
   type AuthServiceClient,
   AUTH_SERVICE_NAME,
   type CheckResponse,
+  type LoginRequest,
+  type LoginResponse,
   type RegisterRequest,
   type RegisterResponse
 } from '@food/contracts/auth'
@@ -40,6 +43,14 @@ export class AuthService implements OnModuleInit {
       })
     )
   }
+
+  login(request: LoginRequest): Observable<LoginResponse> {
+    return this.authClient.login(request).pipe(
+      catchError((error: unknown) => {
+        return throwError(() => mapGrpcError(error))
+      })
+    )
+  }
 }
 
 function mapGrpcError(error: unknown): Error {
@@ -52,6 +63,8 @@ function mapGrpcError(error: unknown): Error {
       return new BadRequestException(message)
     case status.ALREADY_EXISTS:
       return new ConflictException(message)
+    case status.UNAUTHENTICATED:
+      return new UnauthorizedException(message)
     case status.UNAVAILABLE:
       return new ServiceUnavailableException('Auth service is unavailable')
     default:

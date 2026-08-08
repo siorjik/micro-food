@@ -100,6 +100,16 @@ curl --request POST http://localhost:8080/api/v1/auth/register \
 
 Registration is validated with NestJS `ValidationPipe` and `class-validator`, normalizes the email to lowercase, hashes the password with Argon2, and creates a user with the `customer` role. Passwords must be 8–128 characters.
 
+Log in with a registered user:
+
+```bash
+curl --request POST http://localhost:8080/api/v1/auth/login \
+  --header 'Content-Type: application/json' \
+  --data '{"email":"user@example.com","password":"password1"}'
+```
+
+Successful login returns the authenticated user's public fields. Invalid credentials return the same `401 Unauthorized` response whether the email or password is incorrect.
+
 Interactive OpenAPI documentation for the API Gateway is available at:
 
 ```text
