@@ -3,6 +3,7 @@ packages:
   - packages/*
 enableGlobalVirtualStore: false
 allowBuilds:
+  esbuild: true
   grpc-tools: true
   protobufjs: true
   unrs-resolver: true
