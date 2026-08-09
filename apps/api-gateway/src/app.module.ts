@@ -1,11 +1,23 @@
 import { Module } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
+import { ConfigModule, ConfigService } from '@nestjs/config'
+import { RedisModule } from '@food/redis'
 import { AppController } from './app.controller'
 import { AppService } from './app.service'
 import { AuthModule } from './auth/auth.module'
 
 @Module({
-  imports: [ConfigModule.forRoot({ isGlobal: true, cache: true }), AuthModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true, cache: true }),
+    RedisModule.forRootAsync({
+      isGlobal: true,
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        url: configService.getOrThrow<string>('REDIS_URL')
+      })
+    }),
+    AuthModule
+  ],
   controllers: [AppController],
   providers: [AppService]
 })

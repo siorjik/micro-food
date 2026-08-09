@@ -15,6 +15,9 @@ export const redisClientProvider: Provider = {
       throw new Error('Redis connection URL is required')
     }
 
+    const endpoint = getRedisEndpoint(url)
+    logger.log(`Connecting to Redis at ${endpoint}`)
+
     const client = new Redis(url, {
       enableReadyCheck: true,
       maxRetriesPerRequest: 1,
@@ -27,8 +30,19 @@ export const redisClientProvider: Provider = {
     })
 
     await client.connect()
-    logger.log('Redis connection established')
+    logger.log(`Redis connection established at ${endpoint}`)
 
     return client
+  }
+}
+
+function getRedisEndpoint(url: string): string {
+  try {
+    const parsedUrl = new URL(url)
+    const port = parsedUrl.port || '6379'
+
+    return `${parsedUrl.hostname}:${port}`
+  } catch {
+    return 'configured endpoint'
   }
 }

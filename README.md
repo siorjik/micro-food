@@ -26,6 +26,7 @@ HTTP client
 - Node.js 24 or newer
 - pnpm 11.20.0
 - PostgreSQL
+- Redis
 
 Enable the package manager declared by the project and install dependencies:
 
@@ -43,6 +44,7 @@ Create `apps/api-gateway/.env`:
 ```dotenv
 PORT=8080
 AUTH_GRPC_URL=localhost:5051
+REDIS_URL=redis://localhost:6379
 COOKIE_DOMAIN=
 JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 JWT_ISSUER=micro-food-auth
@@ -66,6 +68,7 @@ JWT_AUDIENCE=micro-food-api
 | --------------------------- | ------------ | -------------------------------------------------- | ----------------- |
 | `PORT`                      | API gateway  | Public HTTP port                                   | `8080`            |
 | `AUTH_GRPC_URL`             | API gateway  | Address used to reach the auth service             | `localhost:5051`  |
+| `REDIS_URL`                 | API gateway  | Redis connection URL                               | Required          |
 | `COOKIE_DOMAIN`             | API gateway  | Optional refresh-cookie domain; omit for localhost | Not set           |
 | `AUTH_GRPC_URL`             | Auth service | Address on which the gRPC server listens           | `0.0.0.0:5051`    |
 | `DATABASE_URL`              | Auth service | PostgreSQL connection string used by Drizzle       | Required          |
@@ -255,7 +258,7 @@ The module containing that provider must import `DatabaseModule`.
 
 `@food/redis` provides a reusable NestJS dynamic module, typed `ioredis` client, connection lifecycle, error logging, and graceful shutdown. It shares infrastructure code; each independently running service creates and owns its own Redis connection.
 
-No application imports the Redis package yet. When a service needs Redis, add `@food/redis` as a workspace dependency and configure the module with that service's `REDIS_URL`:
+The API Gateway imports the package and connects during startup using `REDIS_URL`:
 
 ```ts
 RedisModule.forRootAsync({

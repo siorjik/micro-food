@@ -15,6 +15,7 @@ export class RedisLifecycleService implements OnApplicationShutdown {
 
     try {
       await this.client.quit()
+      this.logger.log('Redis connection closed')
     } catch (error: unknown) {
       this.client.disconnect()
       this.logger.warn(error instanceof Error ? error.message : 'Redis connection closed forcefully')
