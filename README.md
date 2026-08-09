@@ -9,6 +9,7 @@ Micro Food is a pnpm monorepo for a food-platform backend built with NestJS micr
 | `@food/api-gateway`  | Public HTTP entry point. Converts HTTP requests into internal gRPC calls. | `http://localhost:8080/api/v1` |
 | `@food/auth-service` | Authentication microservice and owner of the `auth` PostgreSQL schema.    | `localhost:5051` (gRPC)        |
 | `@food/contracts`    | Shared protobuf definitions and generated TypeScript/NestJS types.        | Not a runnable service         |
+| `@food/redis`        | Shared NestJS/ioredis connection infrastructure for future services.      | Not a runnable service         |
 
 Current request flow:
 
@@ -250,6 +251,24 @@ export class UserRepository {
 
 The module containing that provider must import `DatabaseModule`.
 
+## Redis infrastructure
+
+`@food/redis` provides a reusable NestJS dynamic module, typed `ioredis` client, connection lifecycle, error logging, and graceful shutdown. It shares infrastructure code; each independently running service creates and owns its own Redis connection.
+
+No application imports the Redis package yet. When a service needs Redis, add `@food/redis` as a workspace dependency and configure the module with that service's `REDIS_URL`:
+
+```ts
+RedisModule.forRootAsync({
+  isGlobal: true,
+  inject: [ConfigService],
+  useFactory: (configService: ConfigService) => ({
+    url: configService.getOrThrow<string>('REDIS_URL')
+  })
+})
+```
+
+Feature-specific behavior such as throttling, access-token revocation, caching, and future BullMQ queues stays outside the generic connection package.
+
 ## gRPC contracts
 
 The source contract is `packages/contracts/proto/auth.proto`. Generated code belongs in `packages/contracts/src/generated` and should not be edited manually.
@@ -300,7 +319,8 @@ micro-food/
 │   ├── api-gateway/
 │   └── auth-service/
 ├── packages/
-│   └── contracts/
+│   ├── contracts/
+│   └── redis/
 ├── package.json
 └── pnpm-workspace.yaml
 ```
