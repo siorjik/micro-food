@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
 enableGlobalVirtualStore: false
+dedupePeerDependents: false
 allowBuilds:
   '@scarf/scarf': false
   argon2: true

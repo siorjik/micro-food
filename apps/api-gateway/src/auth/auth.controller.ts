@@ -10,6 +10,7 @@ import {
   ApiTags,
   ApiUnauthorizedResponse
 } from '@nestjs/swagger'
+import { minutes, Throttle } from '@nestjs/throttler'
 import {
   type AuthUser,
   type CheckResponse,
@@ -63,6 +64,7 @@ export class AuthController {
   }
 
   @Post('register')
+  @Throttle({ default: { limit: 5, ttl: minutes(10), blockDuration: minutes(10) } })
   @ApiOperation({ summary: 'Register a customer' })
   @ApiCreatedResponse({ type: RegisterResponseDto })
   @ApiBadRequestResponse({ description: 'Registration data is invalid' })
@@ -72,6 +74,7 @@ export class AuthController {
   }
 
   @Post('login')
+  @Throttle({ default: { limit: 10, ttl: minutes(1), blockDuration: minutes(5) } })
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Log in with email and password' })
   @ApiOkResponse({ type: LoginResponseDto })
@@ -92,6 +95,7 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @Throttle({ default: { limit: 30, ttl: minutes(1), blockDuration: minutes(1) } })
   @HttpCode(HttpStatus.OK)
   @ApiCookieAuth(REFRESH_TOKEN_COOKIE)
   @ApiOperation({ summary: 'Rotate the refresh token and issue a new access token' })
@@ -152,6 +156,7 @@ export class AuthController {
   }
 
   @Patch('me/password')
+  @Throttle({ default: { limit: 5, ttl: minutes(15), blockDuration: minutes(15) } })
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth('access-token')

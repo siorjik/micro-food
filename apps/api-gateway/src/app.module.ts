@@ -4,6 +4,7 @@ import { RedisModule } from '@food/redis'
 import { AppController } from './app.controller'
 import { AppService } from './app.service'
 import { AuthModule } from './auth/auth.module'
+import { ThrottlingModule } from './throttling/throttling.module'
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { AuthModule } from './auth/auth.module'
         url: configService.getOrThrow<string>('REDIS_URL')
       })
     }),
+    ThrottlingModule,
     AuthModule
   ],
   controllers: [AppController],

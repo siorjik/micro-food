@@ -45,6 +45,9 @@ Create `apps/api-gateway/.env`:
 PORT=8080
 AUTH_GRPC_URL=localhost:5051
 REDIS_URL=redis://localhost:6379
+THROTTLE_TTL_MS=60000
+THROTTLE_LIMIT=100
+THROTTLE_BLOCK_DURATION_MS=60000
 COOKIE_DOMAIN=
 JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 JWT_ISSUER=micro-food-auth
@@ -64,20 +67,23 @@ JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
 ```
 
-| Variable                    | App          | Description                                        | Default           |
-| --------------------------- | ------------ | -------------------------------------------------- | ----------------- |
-| `PORT`                      | API gateway  | Public HTTP port                                   | `8080`            |
-| `AUTH_GRPC_URL`             | API gateway  | Address used to reach the auth service             | `localhost:5051`  |
-| `REDIS_URL`                 | API gateway  | Redis connection URL                               | Required          |
-| `COOKIE_DOMAIN`             | API gateway  | Optional refresh-cookie domain; omit for localhost | Not set           |
-| `AUTH_GRPC_URL`             | Auth service | Address on which the gRPC server listens           | `0.0.0.0:5051`    |
-| `DATABASE_URL`              | Auth service | PostgreSQL connection string used by Drizzle       | Required          |
-| `JWT_ACCESS_PRIVATE`        | Auth service | Base64 P-256 private key used to sign JWTs         | Required          |
-| `JWT_ACCESS_PUBLIC`         | Both         | Base64 P-256 public key used to verify JWTs        | Required          |
-| `ACCESS_TOKEN_TTL_SECONDS`  | Auth service | Access-token lifetime in seconds                   | Required          |
-| `REFRESH_TOKEN_TTL_SECONDS` | Auth service | Absolute refresh-session lifetime in seconds       | Required          |
-| `JWT_ISSUER`                | Both         | Expected JWT issuer                                | `micro-food-auth` |
-| `JWT_AUDIENCE`              | Both         | Expected JWT audience                              | `micro-food-api`  |
+| Variable                     | App          | Description                                        | Default           |
+| ---------------------------- | ------------ | -------------------------------------------------- | ----------------- |
+| `PORT`                       | API gateway  | Public HTTP port                                   | `8080`            |
+| `AUTH_GRPC_URL`              | API gateway  | Address used to reach the auth service             | `localhost:5051`  |
+| `REDIS_URL`                  | API gateway  | Redis connection URL                               | Required          |
+| `THROTTLE_TTL_MS`            | API gateway  | Default rate-limit window in milliseconds          | `60000`           |
+| `THROTTLE_LIMIT`             | API gateway  | Default maximum requests per route and IP address  | `100`             |
+| `THROTTLE_BLOCK_DURATION_MS` | API gateway  | Default block duration in milliseconds             | `60000`           |
+| `COOKIE_DOMAIN`              | API gateway  | Optional refresh-cookie domain; omit for localhost | Not set           |
+| `AUTH_GRPC_URL`              | Auth service | Address on which the gRPC server listens           | `0.0.0.0:5051`    |
+| `DATABASE_URL`               | Auth service | PostgreSQL connection string used by Drizzle       | Required          |
+| `JWT_ACCESS_PRIVATE`         | Auth service | Base64 P-256 private key used to sign JWTs         | Required          |
+| `JWT_ACCESS_PUBLIC`          | Both         | Base64 P-256 public key used to verify JWTs        | Required          |
+| `ACCESS_TOKEN_TTL_SECONDS`   | Auth service | Access-token lifetime in seconds                   | Required          |
+| `REFRESH_TOKEN_TTL_SECONDS`  | Auth service | Absolute refresh-session lifetime in seconds       | Required          |
+| `JWT_ISSUER`                 | Both         | Expected JWT issuer                                | `micro-food-auth` |
+| `JWT_AUDIENCE`               | Both         | Expected JWT audience                              | `micro-food-api`  |
 
 The private value belongs only in the auth service environment. The matching public value is safe to share with both the API Gateway and auth service so each can verify access tokens.
 
@@ -271,6 +277,21 @@ RedisModule.forRootAsync({
 ```
 
 Feature-specific behavior such as throttling, access-token revocation, caching, and future BullMQ queues stays outside the generic connection package.
+
+### API throttling
+
+The API Gateway applies NestJS throttling globally and stores counters in Redis, so future gateway replicas share the same limits. The default limit is configurable through the gateway environment and applies per route and client IP address.
+
+Sensitive auth routes override the default:
+
+| Route                            | Limit        | Block duration |
+| -------------------------------- | ------------ | -------------- |
+| `POST /api/v1/auth/register`     | 5/10 minutes | 10 minutes     |
+| `POST /api/v1/auth/login`        | 10/minute    | 5 minutes      |
+| `POST /api/v1/auth/refresh`      | 30/minute    | 1 minute       |
+| `PATCH /api/v1/auth/me/password` | 5/15 minutes | 15 minutes     |
+
+Blocked requests return `429 Too Many Requests` with standard rate-limit and retry headers. Redis operations are atomic, and counter/block keys expire automatically. If the gateway is deployed behind a trusted reverse proxy, configure Express `trust proxy` correctly so `request.ip` contains the original client address.
 
 ## gRPC contracts
 
