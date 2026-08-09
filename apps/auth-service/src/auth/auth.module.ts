@@ -5,6 +5,7 @@ import { DatabaseModule } from '../db'
 import { UserRepository } from '../repositories/user.repository'
 import { AuthController } from './auth.controller'
 import { AuthService } from './auth.service'
+import { GrpcJwtAuthGuard } from './grpc-jwt-auth.guard'
 
 @Module({
   imports: [
@@ -13,8 +14,14 @@ import { AuthService } from './auth.service'
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         privateKey: Buffer.from(configService.getOrThrow<string>('JWT_ACCESS_PRIVATE'), 'base64'),
+        publicKey: Buffer.from(configService.getOrThrow<string>('JWT_ACCESS_PUBLIC'), 'base64'),
         signOptions: {
           algorithm: 'ES256',
+          issuer: configService.get<string>('JWT_ISSUER', 'micro-food-auth'),
+          audience: configService.get<string>('JWT_AUDIENCE', 'micro-food-api')
+        },
+        verifyOptions: {
+          algorithms: ['ES256'],
           issuer: configService.get<string>('JWT_ISSUER', 'micro-food-auth'),
           audience: configService.get<string>('JWT_AUDIENCE', 'micro-food-api')
         }
@@ -22,6 +29,6 @@ import { AuthService } from './auth.service'
     })
   ],
   controllers: [AuthController],
-  providers: [AuthService, UserRepository]
+  providers: [AuthService, UserRepository, GrpcJwtAuthGuard]
 })
 export class AuthModule {}

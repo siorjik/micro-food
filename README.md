@@ -53,6 +53,7 @@ Create `apps/auth-service/.env`:
 AUTH_GRPC_URL=0.0.0.0:5051
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/micro_food
 JWT_ACCESS_PRIVATE=<base64-encoded-P-256-private-key>
+JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 ACCESS_TOKEN_TTL_SECONDS=900
 JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
@@ -65,12 +66,12 @@ JWT_AUDIENCE=micro-food-api
 | `AUTH_GRPC_URL`            | Auth service | Address on which the gRPC server listens           | `0.0.0.0:5051`    |
 | `DATABASE_URL`             | Auth service | PostgreSQL connection string used by Drizzle       | Required          |
 | `JWT_ACCESS_PRIVATE`       | Auth service | Base64 P-256 private key used to sign access JWTs  | Required          |
-| `JWT_ACCESS_PUBLIC`        | API gateway  | Base64 P-256 public key used to verify access JWTs | Required          |
+| `JWT_ACCESS_PUBLIC`        | Both         | Base64 P-256 public key used to verify access JWTs | Required          |
 | `ACCESS_TOKEN_TTL_SECONDS` | Auth service | Access-token lifetime in seconds                   | Required          |
 | `JWT_ISSUER`               | Both         | Expected JWT issuer                                | `micro-food-auth` |
 | `JWT_AUDIENCE`             | Both         | Expected JWT audience                              | `micro-food-api`  |
 
-The private value belongs only in the auth service environment; the API Gateway receives the matching public value.
+The private value belongs only in the auth service environment. The matching public value is safe to share with both the API Gateway and auth service so each can verify access tokens.
 
 The API gateway should use a reachable auth-service host. `localhost` is appropriate when both apps run directly on the same machine; containerized deployments should use the auth service's network hostname instead.
 
@@ -130,6 +131,26 @@ Verify the access token through the protected endpoint:
 curl http://localhost:8080/api/v1/auth/me \
   --header 'Authorization: Bearer <access-token>'
 ```
+
+Update the authenticated user's email, name, or both:
+
+```bash
+curl --request PATCH http://localhost:8080/api/v1/auth/me \
+  --header 'Authorization: Bearer <access-token>' \
+  --header 'Content-Type: application/json' \
+  --data '{"email":"updated@example.com","name":"Updated User"}'
+```
+
+Update the authenticated user's password:
+
+```bash
+curl --request PATCH http://localhost:8080/api/v1/auth/me/password \
+  --header 'Authorization: Bearer <access-token>' \
+  --header 'Content-Type: application/json' \
+  --data '{"currentPassword":"password1","newPassword":"new-password1"}'
+```
+
+Both update endpoints require an access token. The API Gateway validates it for the HTTP request, forwards it as gRPC metadata, and the auth service validates it again before changing auth-owned data.
 
 Interactive OpenAPI documentation for the API Gateway is available at:
 

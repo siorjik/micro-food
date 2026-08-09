@@ -5,6 +5,7 @@
 // source: auth.proto
 
 /* eslint-disable */
+import type { Metadata } from "@grpc/grpc-js";
 import { GrpcMethod, GrpcStreamMethod } from "@nestjs/microservices";
 import { Observable } from "rxjs";
 
@@ -51,27 +52,55 @@ export interface AuthUser {
   createdAt: string;
 }
 
+export interface UpdateUserRequest {
+  email?: string | undefined;
+  name?: string | undefined;
+}
+
+export interface UpdatePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface UpdatePasswordResponse {
+  success: boolean;
+}
+
 export const AUTH_V1_PACKAGE_NAME = "auth.v1";
 
 export interface AuthServiceClient {
-  check(request: CheckRequest): Observable<CheckResponse>;
+  check(request: CheckRequest, metadata?: Metadata): Observable<CheckResponse>;
 
-  register(request: RegisterRequest): Observable<RegisterResponse>;
+  register(request: RegisterRequest, metadata?: Metadata): Observable<RegisterResponse>;
 
-  login(request: LoginRequest): Observable<LoginResponse>;
+  login(request: LoginRequest, metadata?: Metadata): Observable<LoginResponse>;
+
+  updateUser(request: UpdateUserRequest, metadata?: Metadata): Observable<AuthUser>;
+
+  updatePassword(request: UpdatePasswordRequest, metadata?: Metadata): Observable<UpdatePasswordResponse>;
 }
 
 export interface AuthServiceController {
-  check(request: CheckRequest): Promise<CheckResponse> | Observable<CheckResponse> | CheckResponse;
+  check(request: CheckRequest, metadata?: Metadata): Promise<CheckResponse> | Observable<CheckResponse> | CheckResponse;
 
-  register(request: RegisterRequest): Promise<RegisterResponse> | Observable<RegisterResponse> | RegisterResponse;
+  register(
+    request: RegisterRequest,
+    metadata?: Metadata,
+  ): Promise<RegisterResponse> | Observable<RegisterResponse> | RegisterResponse;
 
-  login(request: LoginRequest): Promise<LoginResponse> | Observable<LoginResponse> | LoginResponse;
+  login(request: LoginRequest, metadata?: Metadata): Promise<LoginResponse> | Observable<LoginResponse> | LoginResponse;
+
+  updateUser(request: UpdateUserRequest, metadata?: Metadata): Promise<AuthUser> | Observable<AuthUser> | AuthUser;
+
+  updatePassword(
+    request: UpdatePasswordRequest,
+    metadata?: Metadata,
+  ): Promise<UpdatePasswordResponse> | Observable<UpdatePasswordResponse> | UpdatePasswordResponse;
 }
 
 export function AuthServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["check", "register", "login"];
+    const grpcMethods: string[] = ["check", "register", "login", "updateUser", "updatePassword"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("AuthService", method)(constructor.prototype[method], method, descriptor);

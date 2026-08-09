@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger'
-import type { AuthUser, CheckResponse, LoginResponse, RegisterResponse } from '@food/contracts/auth'
+import type {
+  AuthUser,
+  CheckResponse,
+  LoginResponse,
+  RegisterResponse,
+  UpdatePasswordResponse
+} from '@food/contracts/auth'
 
 export class CheckResponseDto implements CheckResponse {
   @ApiProperty({ example: 'auth-service' })
@@ -63,4 +69,9 @@ export class AuthenticatedUserDto {
 
   @ApiProperty({ example: 'customer', enum: ['customer', 'admin', 'kitchen'] })
   role!: string
+}
+
+export class UpdatePasswordResponseDto implements UpdatePasswordResponse {
+  @ApiProperty({ example: true })
+  success!: boolean
 }

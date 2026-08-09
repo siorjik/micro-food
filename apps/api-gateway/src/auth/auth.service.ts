@@ -4,21 +4,26 @@ import {
   Inject,
   Injectable,
   InternalServerErrorException,
+  NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
   type OnModuleInit
 } from '@nestjs/common'
-import { status } from '@grpc/grpc-js'
+import { Metadata, status } from '@grpc/grpc-js'
 import { type ClientGrpc } from '@nestjs/microservices'
 import { catchError, type Observable, throwError } from 'rxjs'
 import {
+  type AuthUser,
   type AuthServiceClient,
   AUTH_SERVICE_NAME,
   type CheckResponse,
   type LoginRequest,
   type LoginResponse,
   type RegisterRequest,
-  type RegisterResponse
+  type RegisterResponse,
+  type UpdatePasswordRequest,
+  type UpdatePasswordResponse,
+  type UpdateUserRequest
 } from '@food/contracts/auth'
 import { AUTH_GRPC_CLIENT } from './auth.constants'
 
@@ -51,6 +56,29 @@ export class AuthService implements OnModuleInit {
       })
     )
   }
+
+  updateUser(request: UpdateUserRequest, authorization: string): Observable<AuthUser> {
+    return this.authClient.updateUser(request, createAuthMetadata(authorization)).pipe(
+      catchError((error: unknown) => {
+        return throwError(() => mapGrpcError(error))
+      })
+    )
+  }
+
+  updatePassword(request: UpdatePasswordRequest, authorization: string): Observable<UpdatePasswordResponse> {
+    return this.authClient.updatePassword(request, createAuthMetadata(authorization)).pipe(
+      catchError((error: unknown) => {
+        return throwError(() => mapGrpcError(error))
+      })
+    )
+  }
+}
+
+function createAuthMetadata(authorization: string): Metadata {
+  const metadata = new Metadata()
+  metadata.set('authorization', authorization)
+
+  return metadata
 }
 
 function mapGrpcError(error: unknown): Error {
@@ -67,6 +95,8 @@ function mapGrpcError(error: unknown): Error {
       return new UnauthorizedException(message)
     case status.UNAVAILABLE:
       return new ServiceUnavailableException('Auth service is unavailable')
+    case status.NOT_FOUND:
+      return new NotFoundException(message)
     default:
       return new InternalServerErrorException('Auth service request failed')
   }
