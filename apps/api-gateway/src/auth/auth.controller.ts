@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Patch, Post, Req, UseGuards } from '@nestjs/common'
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Patch, Post, Req, Res, UseGuards } from '@nestjs/common'
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiCookieAuth,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -12,18 +13,23 @@ import {
 import {
   type AuthUser,
   type CheckResponse,
-  type LoginResponse,
+  type LogoutResponse,
   type RegisterResponse,
   type UpdatePasswordResponse
 } from '@food/contracts/auth'
-import { type Observable } from 'rxjs'
-import type { Request } from 'express'
+import { catchError, map, type Observable, of, tap, throwError } from 'rxjs'
+import type { Request, Response } from 'express'
 import { AuthService } from './auth.service'
 import type { AuthenticatedUser } from './access-token.types'
+import { REFRESH_TOKEN_COOKIE } from './auth.constants'
 import {
   AuthenticatedUserDto,
   CheckResponseDto,
   LoginResponseDto,
+  LogoutResponseDto,
+  type PublicLoginResponse,
+  type PublicRefreshResponse,
+  RefreshResponseDto,
   RegisterResponseDto,
   UpdatePasswordResponseDto,
   UserResponseDto
@@ -33,6 +39,12 @@ import { RegisterDto } from './dto/register.dto'
 import { UpdatePasswordDto } from './dto/update-password.dto'
 import { UpdateUserDto } from './dto/update-user.dto'
 import { JwtAuthGuard } from './jwt-auth.guard'
+import {
+  clearRefreshTokenCookie,
+  getOptionalRefreshTokenCookie,
+  getRefreshTokenCookie,
+  setRefreshTokenCookie
+} from './refresh-token-cookie'
 
 interface AuthenticatedRequest extends Request {
   user: AuthenticatedUser
@@ -65,8 +77,56 @@ export class AuthController {
   @ApiOkResponse({ type: LoginResponseDto })
   @ApiBadRequestResponse({ description: 'Login data is invalid' })
   @ApiUnauthorizedResponse({ description: 'Email or password is invalid' })
-  login(@Body() request: LoginDto): Observable<LoginResponse> {
-    return this.authService.login(request)
+  login(
+    @Body() request: LoginDto,
+    @Headers('user-agent') userAgent: string | undefined,
+    @Res({ passthrough: true }) response: Response
+  ): Observable<PublicLoginResponse> {
+    return this.authService.login({ ...request, userAgent }).pipe(
+      map(({ refreshToken, refreshTokenExpiresIn, ...loginResponse }) => {
+        setRefreshTokenCookie(response, refreshToken, refreshTokenExpiresIn)
+
+        return loginResponse
+      })
+    )
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth(REFRESH_TOKEN_COOKIE)
+  @ApiOperation({ summary: 'Rotate the refresh token and issue a new access token' })
+  @ApiOkResponse({ type: RefreshResponseDto })
+  @ApiUnauthorizedResponse({ description: 'Refresh token is missing, invalid, expired, or reused' })
+  refresh(@Req() request: Request, @Res({ passthrough: true }) response: Response): Observable<PublicRefreshResponse> {
+    return this.authService.refresh({ refreshToken: getRefreshTokenCookie(request) }).pipe(
+      map(({ refreshToken, refreshTokenExpiresIn, ...refreshResponse }) => {
+        setRefreshTokenCookie(response, refreshToken, refreshTokenExpiresIn)
+
+        return refreshResponse
+      }),
+      catchError((error: unknown) => {
+        clearRefreshTokenCookie(response)
+
+        return throwError(() => error)
+      })
+    )
+  }
+
+  @Post('logout')
+  @HttpCode(HttpStatus.OK)
+  @ApiCookieAuth(REFRESH_TOKEN_COOKIE)
+  @ApiOperation({ summary: 'Log out the current refresh-token session' })
+  @ApiOkResponse({ type: LogoutResponseDto })
+  logout(@Req() request: Request, @Res({ passthrough: true }) response: Response): Observable<LogoutResponse> {
+    const refreshToken = getOptionalRefreshTokenCookie(request)
+
+    clearRefreshTokenCookie(response)
+
+    if (!refreshToken) {
+      return of({ success: true })
+    }
+
+    return this.authService.logout({ refreshToken })
   }
 
   @Get('me')
@@ -101,8 +161,13 @@ export class AuthController {
   @ApiUnauthorizedResponse({ description: 'Access token or current password is invalid' })
   updatePassword(
     @Body() request: UpdatePasswordDto,
-    @Headers('authorization') authorization: string
+    @Headers('authorization') authorization: string,
+    @Res({ passthrough: true }) response: Response
   ): Observable<UpdatePasswordResponse> {
-    return this.authService.updatePassword(request, authorization)
+    return this.authService.updatePassword(request, authorization).pipe(
+      tap(() => {
+        clearRefreshTokenCookie(response)
+      })
+    )
   }
 }

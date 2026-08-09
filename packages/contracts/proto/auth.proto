@@ -6,6 +6,8 @@ service AuthService {
   rpc Check (CheckRequest) returns (CheckResponse);
   rpc Register (RegisterRequest) returns (RegisterResponse);
   rpc Login (LoginRequest) returns (LoginResponse);
+  rpc Refresh (RefreshRequest) returns (RefreshResponse);
+  rpc Logout (LogoutRequest) returns (LogoutResponse);
   rpc UpdateUser (UpdateUserRequest) returns (AuthUser);
   rpc UpdatePassword (UpdatePasswordRequest) returns (UpdatePasswordResponse);
 }
@@ -34,12 +36,34 @@ message RegisterResponse {
 message LoginRequest {
   string email = 1;
   string password = 2;
+  optional string user_agent = 3;
 }
 
 message LoginResponse {
   AuthUser user = 1;
   string access_token = 2;
   int32 expires_in = 3;
+  string refresh_token = 4;
+  int32 refresh_token_expires_in = 5;
+}
+
+message RefreshRequest {
+  string refresh_token = 1;
+}
+
+message RefreshResponse {
+  string access_token = 1;
+  int32 expires_in = 2;
+  string refresh_token = 3;
+  int32 refresh_token_expires_in = 4;
+}
+
+message LogoutRequest {
+  string refresh_token = 1;
+}
+
+message LogoutResponse {
+  bool success = 1;
 }
 
 message AuthUser {

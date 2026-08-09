@@ -7,11 +7,15 @@ import {
   AuthServiceControllerMethods,
   type CheckResponse,
   type LoginResponse,
+  type LogoutResponse,
+  type RefreshResponse,
   type RegisterResponse,
   type UpdatePasswordResponse
 } from '@food/contracts/auth'
 import { AuthService } from './auth.service'
 import { LoginDto } from './dto/login.dto'
+import { LogoutDto } from './dto/logout.dto'
+import { RefreshDto } from './dto/refresh.dto'
 import { RegisterDto } from './dto/register.dto'
 import { UpdatePasswordDto } from './dto/update-password.dto'
 import { UpdateUserDto } from './dto/update-user.dto'
@@ -33,6 +37,14 @@ export class AuthController implements AuthServiceController {
 
   login(request: LoginDto): Promise<LoginResponse> {
     return this.authService.login(request)
+  }
+
+  refresh(request: RefreshDto): Promise<RefreshResponse> {
+    return this.authService.refresh(request)
+  }
+
+  logout(request: LogoutDto): Promise<LogoutResponse> {
+    return this.authService.logout(request)
   }
 
   @UseGuards(GrpcJwtAuthGuard)

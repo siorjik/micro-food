@@ -3,9 +3,14 @@ import type {
   AuthUser,
   CheckResponse,
   LoginResponse,
+  LogoutResponse,
+  RefreshResponse,
   RegisterResponse,
   UpdatePasswordResponse
 } from '@food/contracts/auth'
+
+export type PublicLoginResponse = Omit<LoginResponse, 'refreshToken' | 'refreshTokenExpiresIn'>
+export type PublicRefreshResponse = Omit<RefreshResponse, 'refreshToken' | 'refreshTokenExpiresIn'>
 
 export class CheckResponseDto implements CheckResponse {
   @ApiProperty({ example: 'auth-service' })
@@ -49,7 +54,7 @@ export class UserResponseDto implements AuthUser {
   createdAt!: string
 }
 
-export class LoginResponseDto implements LoginResponse {
+export class LoginResponseDto implements PublicLoginResponse {
   @ApiProperty({ type: UserResponseDto })
   user!: UserResponseDto
 
@@ -58,6 +63,19 @@ export class LoginResponseDto implements LoginResponse {
 
   @ApiProperty({ example: 900, description: 'Access-token lifetime in seconds' })
   expiresIn!: number
+}
+
+export class RefreshResponseDto implements PublicRefreshResponse {
+  @ApiProperty({ description: 'ES256 JWT access token' })
+  accessToken!: string
+
+  @ApiProperty({ example: 900, description: 'Access-token lifetime in seconds' })
+  expiresIn!: number
+}
+
+export class LogoutResponseDto implements LogoutResponse {
+  @ApiProperty({ example: true })
+  success!: boolean
 }
 
 export class AuthenticatedUserDto {

@@ -36,12 +36,34 @@ export interface RegisterResponse {
 export interface LoginRequest {
   email: string;
   password: string;
+  userAgent?: string | undefined;
 }
 
 export interface LoginResponse {
   user: AuthUser | undefined;
   accessToken: string;
   expiresIn: number;
+  refreshToken: string;
+  refreshTokenExpiresIn: number;
+}
+
+export interface RefreshRequest {
+  refreshToken: string;
+}
+
+export interface RefreshResponse {
+  accessToken: string;
+  expiresIn: number;
+  refreshToken: string;
+  refreshTokenExpiresIn: number;
+}
+
+export interface LogoutRequest {
+  refreshToken: string;
+}
+
+export interface LogoutResponse {
+  success: boolean;
 }
 
 export interface AuthUser {
@@ -75,6 +97,10 @@ export interface AuthServiceClient {
 
   login(request: LoginRequest, metadata?: Metadata): Observable<LoginResponse>;
 
+  refresh(request: RefreshRequest, metadata?: Metadata): Observable<RefreshResponse>;
+
+  logout(request: LogoutRequest, metadata?: Metadata): Observable<LogoutResponse>;
+
   updateUser(request: UpdateUserRequest, metadata?: Metadata): Observable<AuthUser>;
 
   updatePassword(request: UpdatePasswordRequest, metadata?: Metadata): Observable<UpdatePasswordResponse>;
@@ -90,6 +116,16 @@ export interface AuthServiceController {
 
   login(request: LoginRequest, metadata?: Metadata): Promise<LoginResponse> | Observable<LoginResponse> | LoginResponse;
 
+  refresh(
+    request: RefreshRequest,
+    metadata?: Metadata,
+  ): Promise<RefreshResponse> | Observable<RefreshResponse> | RefreshResponse;
+
+  logout(
+    request: LogoutRequest,
+    metadata?: Metadata,
+  ): Promise<LogoutResponse> | Observable<LogoutResponse> | LogoutResponse;
+
   updateUser(request: UpdateUserRequest, metadata?: Metadata): Promise<AuthUser> | Observable<AuthUser> | AuthUser;
 
   updatePassword(
@@ -100,7 +136,7 @@ export interface AuthServiceController {
 
 export function AuthServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["check", "register", "login", "updateUser", "updatePassword"];
+    const grpcMethods: string[] = ["check", "register", "login", "refresh", "logout", "updateUser", "updatePassword"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("AuthService", method)(constructor.prototype[method], method, descriptor);

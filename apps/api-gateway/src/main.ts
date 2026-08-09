@@ -3,11 +3,14 @@ import 'dotenv/config'
 import { ValidationPipe, VersioningType } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
+import cookieParser from 'cookie-parser'
 import { AppModule } from './app.module'
+import { REFRESH_TOKEN_COOKIE } from './auth/auth.constants'
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule)
 
+  app.use(cookieParser())
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })
 
   app.useGlobalPipes(
@@ -25,6 +28,7 @@ async function bootstrap() {
     .setVersion('1.0')
     .addTag('Auth')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'JWT' }, 'access-token')
+    .addCookieAuth(REFRESH_TOKEN_COOKIE, undefined, REFRESH_TOKEN_COOKIE)
     .build()
   const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig)
 

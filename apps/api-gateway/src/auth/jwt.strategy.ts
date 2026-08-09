@@ -18,7 +18,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   validate(payload: AccessTokenPayload): AuthenticatedUser {
-    if (payload.type !== 'access' || !payload.sub || !payload.email || !payload.role || !payload.jti) {
+    if (payload.type !== 'access' || !payload.sub || !payload.sid || !payload.email || !payload.role || !payload.jti) {
       throw new UnauthorizedException()
     }
 

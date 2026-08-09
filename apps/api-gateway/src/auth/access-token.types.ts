@@ -1,5 +1,6 @@
 export interface AccessTokenPayload {
   sub: string
+  sid: string
   email: string
   role: string
   type: 'access'

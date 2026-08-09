@@ -1,5 +1,5 @@
 import { Transform, type TransformFnParams } from 'class-transformer'
-import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator'
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator'
 import type { LoginRequest } from '@food/contracts/auth'
 
 export class LoginDto implements LoginRequest {
@@ -14,4 +14,9 @@ export class LoginDto implements LoginRequest {
   @IsNotEmpty()
   @MaxLength(128)
   password!: string
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  userAgent?: string
 }

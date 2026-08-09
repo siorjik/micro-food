@@ -42,6 +42,7 @@ Create `apps/api-gateway/.env`:
 ```dotenv
 PORT=8080
 AUTH_GRPC_URL=localhost:5051
+COOKIE_DOMAIN=
 JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
@@ -55,23 +56,28 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/micro_food
 JWT_ACCESS_PRIVATE=<base64-encoded-P-256-private-key>
 JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 ACCESS_TOKEN_TTL_SECONDS=900
+REFRESH_TOKEN_TTL_SECONDS=2592000
 JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
 ```
 
-| Variable                   | App          | Description                                        | Default           |
-| -------------------------- | ------------ | -------------------------------------------------- | ----------------- |
-| `PORT`                     | API gateway  | Public HTTP port                                   | `8080`            |
-| `AUTH_GRPC_URL`            | API gateway  | Address used to reach the auth service             | `localhost:5051`  |
-| `AUTH_GRPC_URL`            | Auth service | Address on which the gRPC server listens           | `0.0.0.0:5051`    |
-| `DATABASE_URL`             | Auth service | PostgreSQL connection string used by Drizzle       | Required          |
-| `JWT_ACCESS_PRIVATE`       | Auth service | Base64 P-256 private key used to sign access JWTs  | Required          |
-| `JWT_ACCESS_PUBLIC`        | Both         | Base64 P-256 public key used to verify access JWTs | Required          |
-| `ACCESS_TOKEN_TTL_SECONDS` | Auth service | Access-token lifetime in seconds                   | Required          |
-| `JWT_ISSUER`               | Both         | Expected JWT issuer                                | `micro-food-auth` |
-| `JWT_AUDIENCE`             | Both         | Expected JWT audience                              | `micro-food-api`  |
+| Variable                    | App          | Description                                        | Default           |
+| --------------------------- | ------------ | -------------------------------------------------- | ----------------- |
+| `PORT`                      | API gateway  | Public HTTP port                                   | `8080`            |
+| `AUTH_GRPC_URL`             | API gateway  | Address used to reach the auth service             | `localhost:5051`  |
+| `COOKIE_DOMAIN`             | API gateway  | Optional refresh-cookie domain; omit for localhost | Not set           |
+| `AUTH_GRPC_URL`             | Auth service | Address on which the gRPC server listens           | `0.0.0.0:5051`    |
+| `DATABASE_URL`              | Auth service | PostgreSQL connection string used by Drizzle       | Required          |
+| `JWT_ACCESS_PRIVATE`        | Auth service | Base64 P-256 private key used to sign JWTs         | Required          |
+| `JWT_ACCESS_PUBLIC`         | Both         | Base64 P-256 public key used to verify JWTs        | Required          |
+| `ACCESS_TOKEN_TTL_SECONDS`  | Auth service | Access-token lifetime in seconds                   | Required          |
+| `REFRESH_TOKEN_TTL_SECONDS` | Auth service | Absolute refresh-session lifetime in seconds       | Required          |
+| `JWT_ISSUER`                | Both         | Expected JWT issuer                                | `micro-food-auth` |
+| `JWT_AUDIENCE`              | Both         | Expected JWT audience                              | `micro-food-api`  |
 
 The private value belongs only in the auth service environment. The matching public value is safe to share with both the API Gateway and auth service so each can verify access tokens.
+
+Leave `COOKIE_DOMAIN` empty for localhost. In production, use only a hostname such as `api.example.com` or `.example.com`; do not include `http://`, a port, or a URL path. The refresh-cookie path is configured separately as `/api/v1/auth`.
 
 The API gateway should use a reachable auth-service host. `localhost` is appropriate when both apps run directly on the same machine; containerized deployments should use the auth service's network hostname instead.
 
@@ -119,11 +125,28 @@ Log in with a registered user:
 
 ```bash
 curl --request POST http://localhost:8080/api/v1/auth/login \
+  --cookie-jar cookies.txt \
   --header 'Content-Type: application/json' \
   --data '{"email":"user@example.com","password":"password1"}'
 ```
 
-Successful login returns the authenticated user's public fields nested under `user`, together with an ES256 access token. Invalid credentials return the same `401 Unauthorized` response whether the email or password is incorrect.
+Successful login returns the authenticated user's public fields nested under `user`, together with an ES256 access token. It creates a separate database session and writes the refresh token to an `HttpOnly` cookie. The refresh token is never included in the public JSON response. Invalid credentials return the same `401 Unauthorized` response whether the email or password is incorrect.
+
+Rotate the refresh token and obtain a new access token:
+
+```bash
+curl --request POST http://localhost:8080/api/v1/auth/refresh \
+  --cookie cookies.txt \
+  --cookie-jar cookies.txt
+```
+
+Log out the current session:
+
+```bash
+curl --request POST http://localhost:8080/api/v1/auth/logout \
+  --cookie cookies.txt \
+  --cookie-jar cookies.txt
+```
 
 Verify the access token through the protected endpoint:
 
@@ -151,6 +174,16 @@ curl --request PATCH http://localhost:8080/api/v1/auth/me/password \
 ```
 
 Both update endpoints require an access token. The API Gateway validates it for the HTTP request, forwards it as gRPC metadata, and the auth service validates it again before changing auth-owned data.
+
+Changing the password revokes all refresh sessions and clears the current refresh cookie. Already issued access tokens remain valid until their short expiration.
+
+## Refresh sessions
+
+Each login creates an independent row in `auth.sessions`, allowing the same user to remain logged in on multiple devices. The row stores the user agent and only a SHA-256 hash of the current refresh token; the token itself is never stored in PostgreSQL.
+
+Every refresh operation atomically replaces the stored hash and returns a rotated `HttpOnly`, `SameSite=Strict` cookie. In production the cookie is also `Secure`. The session retains its original absolute expiration, so repeated rotations cannot extend it indefinitely.
+
+If an older correctly signed refresh token is presented after rotation, the stored hash no longer matches and the affected session is revoked. Other sessions belonging to the same user remain active. Clients should serialize refresh requests because strict reuse detection intentionally treats competing refresh requests as token reuse.
 
 Interactive OpenAPI documentation for the API Gateway is available at:
 

@@ -1,6 +1,4 @@
 import { Injectable } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
-import { JwtService } from '@nestjs/jwt'
 import { RpcException } from '@nestjs/microservices'
 import { status } from '@grpc/grpc-js'
 import { hash, verify } from 'argon2'
@@ -8,11 +6,17 @@ import { randomUUID } from 'node:crypto'
 import {
   type AuthUser,
   type LoginResponse,
+  type LogoutResponse,
+  type RefreshResponse,
   type RegisterResponse,
   type UpdatePasswordResponse
 } from '@food/contracts/auth'
+import { SessionRepository } from '../repositories/session.repository'
 import { UserRepository } from '../repositories/user.repository'
+import { AuthTokenService, type RefreshTokenPayload } from './auth-token.service'
 import { LoginDto } from './dto/login.dto'
+import { LogoutDto } from './dto/logout.dto'
+import { RefreshDto } from './dto/refresh.dto'
 import { RegisterDto } from './dto/register.dto'
 import { UpdatePasswordDto } from './dto/update-password.dto'
 import { UpdateUserDto } from './dto/update-user.dto'
@@ -21,8 +25,8 @@ import { UpdateUserDto } from './dto/update-user.dto'
 export class AuthService {
   constructor(
     private readonly userRepository: UserRepository,
-    private readonly jwtService: JwtService,
-    private readonly configService: ConfigService
+    private readonly sessionRepository: SessionRepository,
+    private readonly authTokenService: AuthTokenService
   ) {}
 
   async register(request: RegisterDto): Promise<RegisterResponse> {
@@ -60,20 +64,16 @@ export class AuthService {
       })
     }
 
-    const accessTokenTtlSeconds = Number(this.configService.getOrThrow<string>('ACCESS_TOKEN_TTL_SECONDS'))
+    const sessionId = randomUUID()
+    const tokens = await this.authTokenService.issue(user, sessionId)
 
-    const accessToken = await this.jwtService.signAsync(
-      {
-        sub: user.id,
-        email: user.email,
-        role: user.role,
-        type: 'access'
-      },
-      {
-        jwtid: randomUUID(),
-        expiresIn: accessTokenTtlSeconds
-      }
-    )
+    await this.sessionRepository.create({
+      id: sessionId,
+      userId: user.id,
+      refreshTokenHash: this.authTokenService.hashRefreshToken(tokens.refreshToken),
+      userAgent: request.userAgent,
+      expiresAt: tokens.refreshTokenExpiresAt
+    })
 
     return {
       user: {
@@ -83,9 +83,82 @@ export class AuthService {
         role: user.role,
         createdAt: user.createdAt.toISOString()
       },
-      accessToken,
-      expiresIn: accessTokenTtlSeconds
+      accessToken: tokens.accessToken,
+      expiresIn: tokens.accessTokenExpiresIn,
+      refreshToken: tokens.refreshToken,
+      refreshTokenExpiresIn: tokens.refreshTokenExpiresIn
     }
+  }
+
+  async refresh(request: RefreshDto): Promise<RefreshResponse> {
+    let payload
+
+    try {
+      payload = await this.authTokenService.verifyRefreshToken(request.refreshToken)
+    } catch {
+      invalidRefreshToken()
+    }
+
+    const session = await this.sessionRepository.findById(payload.sid)
+    const now = new Date()
+
+    if (!session || session.userId !== payload.sub || session.revokedAt !== null || session.expiresAt <= now) {
+      invalidRefreshToken()
+    }
+
+    if (!this.authTokenService.matchesRefreshToken(request.refreshToken, session.refreshTokenHash)) {
+      await this.sessionRepository.revoke(session.id)
+      invalidRefreshToken()
+    }
+
+    const user = await this.userRepository.findById(payload.sub)
+
+    if (!user) {
+      await this.sessionRepository.revoke(session.id)
+      invalidRefreshToken()
+    }
+
+    const tokens = await this.authTokenService.issue(user, session.id, session.expiresAt)
+    const rotatedSession = await this.sessionRepository.rotate(
+      session.id,
+      session.refreshTokenHash,
+      this.authTokenService.hashRefreshToken(tokens.refreshToken)
+    )
+
+    if (!rotatedSession) {
+      const currentSession = await this.sessionRepository.findById(session.id)
+
+      if (currentSession?.revokedAt === null && currentSession.expiresAt > now) {
+        await this.sessionRepository.revoke(session.id)
+      }
+
+      invalidRefreshToken()
+    }
+
+    return {
+      accessToken: tokens.accessToken,
+      expiresIn: tokens.accessTokenExpiresIn,
+      refreshToken: tokens.refreshToken,
+      refreshTokenExpiresIn: tokens.refreshTokenExpiresIn
+    }
+  }
+
+  async logout(request: LogoutDto): Promise<LogoutResponse> {
+    let payload: RefreshTokenPayload
+
+    try {
+      payload = await this.authTokenService.verifyRefreshToken(request.refreshToken)
+    } catch {
+      return { success: true }
+    }
+
+    const session = await this.sessionRepository.findById(payload.sid)
+
+    if (session?.userId === payload.sub) {
+      await this.sessionRepository.revoke(session.id)
+    }
+
+    return { success: true }
   }
 
   async updateUser(userId: string, request: UpdateUserDto): Promise<AuthUser> {
@@ -154,6 +227,8 @@ export class AuthService {
       userNotFound()
     }
 
+    await this.sessionRepository.revokeAllByUserId(userId)
+
     return { success }
   }
 }
@@ -162,6 +237,13 @@ function userNotFound(): never {
   throw new RpcException({
     code: status.NOT_FOUND,
     message: 'User not found'
+  })
+}
+
+function invalidRefreshToken(): never {
+  throw new RpcException({
+    code: status.UNAUTHENTICATED,
+    message: 'Refresh token is invalid or expired'
   })
 }
 

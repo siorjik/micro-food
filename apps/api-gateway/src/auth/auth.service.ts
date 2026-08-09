@@ -19,6 +19,10 @@ import {
   type CheckResponse,
   type LoginRequest,
   type LoginResponse,
+  type LogoutRequest,
+  type LogoutResponse,
+  type RefreshRequest,
+  type RefreshResponse,
   type RegisterRequest,
   type RegisterResponse,
   type UpdatePasswordRequest,
@@ -51,6 +55,22 @@ export class AuthService implements OnModuleInit {
 
   login(request: LoginRequest): Observable<LoginResponse> {
     return this.authClient.login(request).pipe(
+      catchError((error: unknown) => {
+        return throwError(() => mapGrpcError(error))
+      })
+    )
+  }
+
+  refresh(request: RefreshRequest): Observable<RefreshResponse> {
+    return this.authClient.refresh(request).pipe(
+      catchError((error: unknown) => {
+        return throwError(() => mapGrpcError(error))
+      })
+    )
+  }
+
+  logout(request: LogoutRequest): Observable<LogoutResponse> {
+    return this.authClient.logout(request).pipe(
       catchError((error: unknown) => {
         return throwError(() => mapGrpcError(error))
       })
