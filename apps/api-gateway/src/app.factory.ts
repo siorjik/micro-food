@@ -4,10 +4,12 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import cookieParser from 'cookie-parser'
 import { AppModule } from './app.module'
 import { REFRESH_TOKEN_COOKIE } from './auth/auth.constants'
+import { httpRequestLogger } from './http-request-logger'
 
 export async function createApiGateway(): Promise<INestApplication> {
   const app = await NestFactory.create(AppModule)
 
+  app.use(httpRequestLogger)
   app.use(cookieParser())
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })
   app.useGlobalPipes(
