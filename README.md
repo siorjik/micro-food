@@ -293,6 +293,16 @@ Sensitive auth routes override the default:
 
 Blocked requests return `429 Too Many Requests` with standard rate-limit and retry headers. Redis operations are atomic, and counter/block keys expire automatically. If the gateway is deployed behind a trusted reverse proxy, configure Express `trust proxy` correctly so `request.ip` contains the original client address.
 
+### End-to-end tests
+
+The API Gateway E2E suite starts the real Gateway and Auth Service in the same test process and exercises the HTTP, gRPC, PostgreSQL, and Redis boundaries. It uses `micro_food_e2e` and Redis database `15` by default, creates the PostgreSQL database when it is missing, applies migrations, and cleans test data automatically.
+
+```bash
+pnpm test:e2e
+```
+
+By default, the runner reuses the PostgreSQL connection from `apps/auth-service/.env`, replacing only its database name with `micro_food_e2e`. It uses Redis at `redis://localhost:6379/15` and starts the Auth Service at `localhost:55051`. No E2E-specific environment file is needed. CI or non-standard local setups can override these defaults with the `E2E_DATABASE_URL`, `E2E_REDIS_URL`, and `E2E_AUTH_GRPC_URL` environment variables. Safety checks require the PostgreSQL database name to contain `test` or `e2e` and Redis to use a non-zero database.
+
 ## gRPC contracts
 
 The source contract is `packages/contracts/proto/auth.proto`. Generated code belongs in `packages/contracts/src/generated` and should not be edited manually.

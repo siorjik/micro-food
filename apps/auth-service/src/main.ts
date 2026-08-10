@@ -1,27 +1,11 @@
 import 'dotenv/config'
 
-import { ValidationPipe } from '@nestjs/common'
-import { NestFactory } from '@nestjs/core'
-import { AppModule } from './app.module'
-import { type MicroserviceOptions, Transport } from '@nestjs/microservices'
-import { AUTH_PROTO_PATH, AUTH_V1_PACKAGE_NAME } from '@food/contracts/auth'
+import { AUTH_PROTO_PATH } from '@food/contracts/auth'
+import { createAuthService } from './app.factory'
 
 async function bootstrap() {
-  const app = await NestFactory.createMicroservice<MicroserviceOptions>(AppModule, {
-    transport: Transport.GRPC,
-    options: {
-      package: AUTH_V1_PACKAGE_NAME,
-      protoPath: AUTH_PROTO_PATH,
-      url: process.env.AUTH_GRPC_URL ?? '0.0.0.0:5051'
-    }
-  })
-  app.useGlobalPipes(
-    new ValidationPipe({
-      transform: true,
-      whitelist: true,
-      forbidNonWhitelisted: true
-    })
-  )
+  const app = await createAuthService()
+
   app.enableShutdownHooks()
   await app.listen()
 

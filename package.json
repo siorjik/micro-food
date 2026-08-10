@@ -22,6 +22,7 @@
     "contracts:build": "pnpm --filter @food/contracts build",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
+    "test:e2e": "node apps/api-gateway/test/run-e2e.mjs",
     "lint": "pnpm -r lint",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
