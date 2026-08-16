@@ -59,7 +59,7 @@ Create `apps/auth-service/.env`:
 
 ```dotenv
 AUTH_GRPC_URL=0.0.0.0:5051
-DATABASE_URL=postgresql://postgres:postgres@localhost:5432/micro_food
+DATABASE_URL=postgresql://localhost:5432/micro-food
 JWT_ACCESS_PRIVATE=<base64-encoded-P-256-private-key>
 JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 ACCESS_TOKEN_TTL_SECONDS=900
@@ -68,10 +68,11 @@ JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
 ```
 
-Create `apps/catalog-service/.env` if the default port needs to be changed:
+Create `apps/catalog-service/.env` using the same PostgreSQL database as the auth service:
 
 ```dotenv
 CATALOG_PORT=3000
+DATABASE_URL=postgresql://localhost:5432/micro-food
 ```
 
 | Variable                     | App          | Description                                        | Default           |
@@ -92,6 +93,7 @@ CATALOG_PORT=3000
 | `JWT_ISSUER`                 | Both         | Expected JWT issuer                                | `micro-food-auth` |
 | `JWT_AUDIENCE`               | Both         | Expected JWT audience                              | `micro-food-api`  |
 | `CATALOG_PORT`               | Catalog      | Catalog service HTTP bootstrap port                | `3000`            |
+| `DATABASE_URL`               | Catalog      | Shared PostgreSQL database containing `catalog`    | Required          |
 
 The private value belongs only in the auth service environment. The matching public value is safe to share with both the API Gateway and auth service so each can verify access tokens.
 
