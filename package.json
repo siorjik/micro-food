@@ -18,6 +18,7 @@
     "start:prod": "pnpm -r --parallel --if-present run start:prod",
     "dev:gateway": "pnpm --filter @food/api-gateway start:dev",
     "dev:auth": "pnpm --filter @food/auth-service start:dev",
+    "dev:catalog": "pnpm --filter @food/catalog-service start:dev",
     "contracts:generate": "pnpm --filter @food/contracts generate",
     "contracts:build": "pnpm --filter @food/contracts build",
     "build": "pnpm -r build",

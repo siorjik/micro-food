@@ -4,12 +4,13 @@ Micro Food is a pnpm monorepo for a food-platform backend built with NestJS micr
 
 ## Architecture
 
-| Workspace            | Description                                                               | Default address                |
-| -------------------- | ------------------------------------------------------------------------- | ------------------------------ |
-| `@food/api-gateway`  | Public HTTP entry point. Converts HTTP requests into internal gRPC calls. | `http://localhost:8080/api/v1` |
-| `@food/auth-service` | Authentication microservice and owner of the `auth` PostgreSQL schema.    | `localhost:5051` (gRPC)        |
-| `@food/contracts`    | Shared protobuf definitions and generated TypeScript/NestJS types.        | Not a runnable service         |
-| `@food/redis`        | Shared NestJS/ioredis connection infrastructure for future services.      | Not a runnable service         |
+| Workspace               | Description                                                               | Default address                |
+| ----------------------- | ------------------------------------------------------------------------- | ------------------------------ |
+| `@food/api-gateway`     | Public HTTP entry point. Converts HTTP requests into internal gRPC calls. | `http://localhost:8080/api/v1` |
+| `@food/auth-service`    | Authentication microservice and owner of the `auth` PostgreSQL schema.    | `localhost:5051` (gRPC)        |
+| `@food/catalog-service` | Catalog microservice scaffold, ready for catalog domain development.      | `http://localhost:3000`        |
+| `@food/contracts`       | Shared protobuf definitions and generated TypeScript/NestJS types.        | Not a runnable service         |
+| `@food/redis`           | Shared NestJS/ioredis connection infrastructure for future services.      | Not a runnable service         |
 
 Current request flow:
 
@@ -67,6 +68,12 @@ JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
 ```
 
+Create `apps/catalog-service/.env` if the default port needs to be changed:
+
+```dotenv
+CATALOG_PORT=3000
+```
+
 | Variable                     | App          | Description                                        | Default           |
 | ---------------------------- | ------------ | -------------------------------------------------- | ----------------- |
 | `PORT`                       | API gateway  | Public HTTP port                                   | `8080`            |
@@ -84,6 +91,7 @@ JWT_AUDIENCE=micro-food-api
 | `REFRESH_TOKEN_TTL_SECONDS`  | Auth service | Absolute refresh-session lifetime in seconds       | Required          |
 | `JWT_ISSUER`                 | Both         | Expected JWT issuer                                | `micro-food-auth` |
 | `JWT_AUDIENCE`               | Both         | Expected JWT audience                              | `micro-food-api`  |
+| `CATALOG_PORT`               | Catalog      | Catalog service HTTP bootstrap port                | `3000`            |
 
 The private value belongs only in the auth service environment. The matching public value is safe to share with both the API Gateway and auth service so each can verify access tokens.
 
@@ -104,6 +112,7 @@ Start one service:
 ```bash
 pnpm dev:gateway
 pnpm dev:auth
+pnpm dev:catalog
 ```
 
 Check the current HTTP-to-gRPC integration:
@@ -351,7 +360,8 @@ pnpm start:prod
 micro-food/
 ├── apps/
 │   ├── api-gateway/
-│   └── auth-service/
+│   ├── auth-service/
+│   └── catalog-service/
 ├── packages/
 │   ├── contracts/
 │   └── redis/
