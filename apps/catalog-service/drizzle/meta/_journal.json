@@ -8,6 +8,13 @@
       "when": 1786891251916,
       "tag": "0000_create-categories",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1786892014821,
+      "tag": "0001_create-menu-items",
+      "breakpoints": true
     }
   ]
 }
