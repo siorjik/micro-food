@@ -4,11 +4,10 @@ import { createOrderService } from './app.factory'
 
 async function bootstrap() {
   const app = await createOrderService()
-  const port = process.env.ORDER_PORT ?? 3001
 
   app.enableShutdownHooks()
-  await app.listen(port)
+  await app.listen()
 
-  console.log('🧾 order service running on port', port)
+  console.log('🧾 order service running on process.env.ORDER_GRPC_URL', process.env.ORDER_GRPC_URL)
 }
 void bootstrap()

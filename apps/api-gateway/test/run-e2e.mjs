@@ -13,6 +13,7 @@ const databaseUrl =
 const redisUrl = process.env.E2E_REDIS_URL ?? 'redis://localhost:6379/15'
 const authGrpcUrl = process.env.E2E_AUTH_GRPC_URL ?? 'localhost:55051'
 const catalogGrpcUrl = process.env.E2E_CATALOG_GRPC_URL ?? 'localhost:55052'
+const orderGrpcUrl = process.env.E2E_ORDER_GRPC_URL ?? 'localhost:55053'
 
 assertTestDatabase(databaseUrl)
 assertTestRedisDatabase(redisUrl)
@@ -23,7 +24,8 @@ const testEnvironment = {
   E2E_DATABASE_URL: databaseUrl,
   E2E_REDIS_URL: redisUrl,
   E2E_AUTH_GRPC_URL: authGrpcUrl,
-  E2E_CATALOG_GRPC_URL: catalogGrpcUrl
+  E2E_CATALOG_GRPC_URL: catalogGrpcUrl,
+  E2E_ORDER_GRPC_URL: orderGrpcUrl
 }
 
 runPnpm(['build'], testEnvironment)

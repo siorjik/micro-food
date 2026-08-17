@@ -22,6 +22,7 @@ Object.assign(process.env, {
   REDIS_URL: redisUrl,
   AUTH_GRPC_URL: process.env.E2E_AUTH_GRPC_URL ?? 'localhost:55051',
   CATALOG_GRPC_URL: process.env.E2E_CATALOG_GRPC_URL ?? 'localhost:55052',
+  ORDER_GRPC_URL: process.env.E2E_ORDER_GRPC_URL ?? 'localhost:55053',
   JWT_ACCESS_PRIVATE: Buffer.from(privateKey).toString('base64'),
   JWT_ACCESS_PUBLIC: Buffer.from(publicKey).toString('base64'),
   ACCESS_TOKEN_TTL_SECONDS: '900',

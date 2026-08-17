@@ -1,0 +1,35 @@
+syntax = "proto3";
+
+package order.v1;
+
+service OrderService {
+  rpc CreateOrder (CreateOrderRequest) returns (Order);
+}
+
+message CreateOrderRequest {
+  repeated CreateOrderItemRequest items = 1;
+}
+
+message CreateOrderItemRequest {
+  string menu_item_id = 1;
+  int32 quantity = 2;
+}
+
+message Order {
+  string id = 1;
+  string customer_id = 2;
+  string status = 3;
+  string total_amount = 4;
+  string created_at = 5;
+  string updated_at = 6;
+  repeated OrderItem items = 7;
+}
+
+message OrderItem {
+  string id = 1;
+  string menu_item_id = 2;
+  string name_snapshot = 3;
+  string unit_price_snapshot = 4;
+  int32 quantity = 5;
+  string total_price = 6;
+}

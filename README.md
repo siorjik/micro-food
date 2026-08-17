@@ -9,7 +9,7 @@ Micro Food is a pnpm monorepo for a food-platform backend built with NestJS micr
 | `@food/api-gateway`     | Public HTTP entry point. Converts HTTP requests into internal gRPC calls. | `http://localhost:8080/api/v1` |
 | `@food/auth-service`    | Authentication microservice and owner of the `auth` PostgreSQL schema.    | `localhost:5051` (gRPC)        |
 | `@food/catalog-service` | Catalog microservice and owner of the `catalog` PostgreSQL schema.        | `localhost:5052` (gRPC)        |
-| `@food/order-service`   | Order service and owner of the `orders` PostgreSQL schema.                | `http://localhost:3001`        |
+| `@food/order-service`   | Order microservice and owner of the `orders` PostgreSQL schema.           | `localhost:5053` (gRPC)        |
 | `@food/contracts`       | Shared protobuf definitions and generated TypeScript/NestJS types.        | Not a runnable service         |
 | `@food/redis`           | Shared NestJS/ioredis connection infrastructure for future services.      | Not a runnable service         |
 
@@ -31,6 +31,18 @@ Authenticated HTTP client
     -> CatalogService method (gRPC with bearer metadata)
     -> Catalog Service JWT and role guards
     -> catalog PostgreSQL schema
+```
+
+Order creation flow:
+
+```text
+Authenticated HTTP client
+    -> POST /api/v1/orders
+    -> API Gateway JWT guard
+    -> OrderService.CreateOrder (gRPC with bearer metadata)
+    -> Order Service JWT guard
+    -> CatalogService.GetMenuItemsByIds (gRPC with bearer metadata)
+    -> orders PostgreSQL schema transaction
 ```
 
 ## Requirements
@@ -57,6 +69,7 @@ Create `apps/api-gateway/.env`:
 PORT=8080
 AUTH_GRPC_URL=localhost:5051
 CATALOG_GRPC_URL=localhost:5052
+ORDER_GRPC_URL=localhost:5053
 REDIS_URL=redis://localhost:6379
 THROTTLE_TTL_MS=60000
 THROTTLE_LIMIT=100
@@ -93,8 +106,12 @@ JWT_AUDIENCE=micro-food-api
 Create `apps/order-service/.env` using the same PostgreSQL database as the auth and catalog services:
 
 ```dotenv
-ORDER_PORT=3001
+ORDER_GRPC_URL=0.0.0.0:5053
+CATALOG_GRPC_URL=localhost:5052
 DATABASE_URL=postgresql://localhost:5432/micro-food
+JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
 ```
 
 | Variable                     | App          | Description                                        | Default           |
@@ -102,6 +119,7 @@ DATABASE_URL=postgresql://localhost:5432/micro-food
 | `PORT`                       | API gateway  | Public HTTP port                                   | `8080`            |
 | `AUTH_GRPC_URL`              | API gateway  | Address used to reach the auth service             | `localhost:5051`  |
 | `CATALOG_GRPC_URL`           | API gateway  | Address used to reach the catalog service          | `localhost:5052`  |
+| `ORDER_GRPC_URL`             | API gateway  | Address used to reach the order service            | `localhost:5053`  |
 | `REDIS_URL`                  | API gateway  | Redis connection URL                               | Required          |
 | `THROTTLE_TTL_MS`            | API gateway  | Default rate-limit window in milliseconds          | `60000`           |
 | `THROTTLE_LIMIT`             | API gateway  | Default maximum requests per route and IP address  | `100`             |
@@ -117,10 +135,11 @@ DATABASE_URL=postgresql://localhost:5432/micro-food
 | `JWT_AUDIENCE`               | All services | Expected JWT audience                              | `micro-food-api`  |
 | `CATALOG_GRPC_URL`           | Catalog      | Address on which the gRPC server listens           | `0.0.0.0:5052`    |
 | `DATABASE_URL`               | Catalog      | Shared PostgreSQL database containing `catalog`    | Required          |
-| `ORDER_PORT`                 | Order        | Order service bootstrap HTTP port                  | `3001`            |
-| `DATABASE_URL`               | Orders       | Shared PostgreSQL database containing `orders`     | Required          |
+| `ORDER_GRPC_URL`             | Order        | Address on which the gRPC server listens           | `0.0.0.0:5053`    |
+| `CATALOG_GRPC_URL`           | Order        | Address used to reach the catalog service          | `localhost:5052`  |
+| `DATABASE_URL`               | Order        | Shared PostgreSQL database containing `orders`     | Required          |
 
-The private value belongs only in the auth service environment. The matching public value is shared with the API Gateway, auth service, and catalog service so each can verify access tokens.
+The private value belongs only in the auth service environment. The matching public value is shared with the API Gateway, auth service, catalog service, and order service so each can verify access tokens.
 
 Leave `COOKIE_DOMAIN` empty for localhost. In production, use only a hostname such as `api.example.com` or `.example.com`; do not include `http://`, a port, or a URL path. The refresh-cookie path is configured separately as `/api/v1/auth`.
 
@@ -141,21 +160,6 @@ pnpm dev:gateway
 pnpm dev:auth
 pnpm dev:catalog
 pnpm dev:order
-```
-
-Check the initialized Order Service directly:
-
-```bash
-curl http://localhost:3001
-```
-
-Expected response:
-
-```json
-{
-  "service": "order-service",
-  "status": "ok"
-}
 ```
 
 Check the current HTTP-to-gRPC integration:
@@ -238,6 +242,17 @@ curl --request PATCH http://localhost:8080/api/v1/auth/me/password \
 Both update endpoints require an access token. The API Gateway validates it for the HTTP request, forwards it as gRPC metadata, and the auth service validates it again before changing auth-owned data.
 
 Changing the password revokes all refresh sessions and clears the current refresh cookie. Already issued access tokens remain valid until their short expiration.
+
+Create an order from current Catalog menu items:
+
+```bash
+curl --request POST http://localhost:8080/api/v1/orders \
+  --header 'Authorization: Bearer <access-token>' \
+  --header 'Content-Type: application/json' \
+  --data '{"items":[{"menuItemId":"<menu-item-uuid>","quantity":2}]}'
+```
+
+Order Service retrieves the authoritative name, price, and availability from Catalog Service. The client cannot submit prices or customer IDs.
 
 ## Refresh sessions
 
@@ -347,17 +362,17 @@ Blocked requests return `429 Too Many Requests` with standard rate-limit and ret
 
 ### End-to-end tests
 
-The API Gateway E2E suite starts the real Gateway and Auth Service in the same test process and exercises the HTTP, gRPC, PostgreSQL, and Redis boundaries. It uses `micro_food_e2e` and Redis database `15` by default, creates the PostgreSQL database when it is missing, applies migrations, and cleans test data automatically.
+The API Gateway E2E suite starts the real Gateway, Auth, Catalog, and Order services in the same test process and exercises the HTTP, gRPC, PostgreSQL, and Redis boundaries. It uses `micro_food_e2e` and Redis database `15` by default, creates the PostgreSQL database when it is missing, applies migrations, and cleans test data automatically.
 
 ```bash
 pnpm test:e2e
 ```
 
-By default, the runner reuses the PostgreSQL connection from `apps/auth-service/.env`, replacing only its database name with `micro_food_e2e`. It uses Redis at `redis://localhost:6379/15` and starts the Auth Service at `localhost:55051`. No E2E-specific environment file is needed. CI or non-standard local setups can override these defaults with the `E2E_DATABASE_URL`, `E2E_REDIS_URL`, and `E2E_AUTH_GRPC_URL` environment variables. Safety checks require the PostgreSQL database name to contain `test` or `e2e` and Redis to use a non-zero database.
+By default, the runner reuses the PostgreSQL connection from `apps/auth-service/.env`, replacing only its database name with `micro_food_e2e`. It uses Redis at `redis://localhost:6379/15` and service ports `55051`–`55053`. No E2E-specific environment file is needed. CI or non-standard local setups can override these defaults with `E2E_DATABASE_URL`, `E2E_REDIS_URL`, `E2E_AUTH_GRPC_URL`, `E2E_CATALOG_GRPC_URL`, and `E2E_ORDER_GRPC_URL`. Safety checks require the PostgreSQL database name to contain `test` or `e2e` and Redis to use a non-zero database.
 
 ## gRPC contracts
 
-The source contract is `packages/contracts/proto/auth.proto`. Generated code belongs in `packages/contracts/src/generated` and should not be edited manually.
+Source contracts live in `packages/contracts/proto`, including `auth.proto`, `catalog.proto`, and `order.proto`. Generated code belongs in `packages/contracts/src/generated` and should not be edited manually.
 
 After changing a `.proto` file, regenerate and build the contracts:
 
@@ -404,7 +419,8 @@ micro-food/
 ├── apps/
 │   ├── api-gateway/
 │   ├── auth-service/
-│   └── catalog-service/
+│   ├── catalog-service/
+│   └── order-service/
 ├── packages/
 │   ├── contracts/
 │   └── redis/

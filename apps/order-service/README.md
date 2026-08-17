@@ -1,6 +1,6 @@
 # Order Service
 
-NestJS service for the Micro Food ordering domain. It uses the shared PostgreSQL database while owning the separate `orders` schema.
+NestJS gRPC service for the Micro Food ordering domain. It uses the shared PostgreSQL database while owning the separate `orders` schema.
 
 ## Development
 
@@ -10,9 +10,9 @@ From the repository root:
 pnpm dev:order
 ```
 
-The service listens on port `3001` by default. Override it with `ORDER_PORT` in `apps/order-service/.env`, and configure `DATABASE_URL` with the same PostgreSQL database used by the other services.
+The service listens for gRPC requests on `0.0.0.0:5053` by default. Configure `DATABASE_URL` with the same PostgreSQL database used by the other services, provide the JWT public key, and set `CATALOG_GRPC_URL` to a reachable Catalog Service address.
 
-The current scaffold exposes `GET /` as a readiness endpoint and owns the `orders.orders` and `orders.order_items` tables. Order items retain menu-item names and prices as checkout-time snapshots. gRPC contracts, authentication, and API Gateway routes will be introduced with the order workflow implementation.
+The API Gateway exposes `POST /api/v1/orders` to authenticated users. Order Service verifies the bearer token, obtains current menu-item data from Catalog Service through authenticated gRPC, calculates totals, and creates the order and its items in one database transaction. Order items retain menu-item names and prices as checkout-time snapshots.
 
 Generate an Orders migration:
 

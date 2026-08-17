@@ -6,11 +6,13 @@ import request from 'supertest'
 import type { App } from 'supertest/types'
 import { createAuthService } from '../../auth-service/src/app.factory'
 import { createCatalogService } from '../../catalog-service/src/app.factory'
+import { createOrderService } from '../../order-service/src/app.factory'
 import { createApiGateway } from '../src/app.factory'
 
 describe('Catalog API', () => {
   let authService: INestMicroservice
   let catalogService: INestMicroservice
+  let orderService: INestMicroservice
   let apiGateway: INestApplication
   let httpServer: App
   let database: Pool
@@ -23,7 +25,8 @@ describe('Catalog API', () => {
 
     authService = await createAuthService()
     catalogService = await createCatalogService()
-    await Promise.all([authService.listen(), catalogService.listen()])
+    orderService = await createOrderService()
+    await Promise.all([authService.listen(), catalogService.listen(), orderService.listen()])
 
     apiGateway = await createApiGateway()
     await apiGateway.init()
@@ -32,13 +35,14 @@ describe('Catalog API', () => {
 
   afterAll(async () => {
     await apiGateway.close()
-    await Promise.all([authService.close(), catalogService.close()])
+    await Promise.all([authService.close(), catalogService.close(), orderService.close()])
     await Promise.all([clearDatabase(database), redis.flushdb()])
     await Promise.all([database.end(), redis.quit()])
   })
 
-  it('requires authentication for catalog reads', async () => {
+  it('requires authentication for catalog and order requests', async () => {
     await request(httpServer).get('/api/v1/catalog/menu').expect(401)
+    await request(httpServer).post('/api/v1/orders').send({ items: [] }).expect(401)
   })
 
   it('authorizes writes and serves menu-item reads through gRPC', async () => {
@@ -105,11 +109,35 @@ describe('Catalog API', () => {
 
         expect(responseBody).toMatchObject({ menuItems: [{ id: menuItemId }] })
       })
+
+    await request(httpServer)
+      .post('/api/v1/orders')
+      .set('Authorization', authorization)
+      .send({ items: [{ menuItemId, quantity: 2 }] })
+      .expect(201)
+      .expect(({ body }) => {
+        expect(body as unknown).toMatchObject({
+          customerId: userId,
+          status: 'pending',
+          totalAmount: '25.00',
+          items: [
+            {
+              menuItemId,
+              nameSnapshot: 'Margherita Pizza',
+              unitPriceSnapshot: '12.50',
+              quantity: 2,
+              totalPrice: '25.00'
+            }
+          ]
+        })
+      })
   })
 })
 
 async function clearDatabase(database: Pool): Promise<void> {
-  await database.query('TRUNCATE TABLE catalog.menu_items, catalog.categories, auth.sessions, auth.users CASCADE')
+  await database.query(
+    'TRUNCATE TABLE orders.order_items, orders.orders, catalog.menu_items, catalog.categories, auth.sessions, auth.users CASCADE'
+  )
 }
 
 function readStringField(value: unknown, field: string, responseName: string): string {

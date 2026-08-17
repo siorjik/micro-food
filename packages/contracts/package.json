@@ -29,16 +29,22 @@
       "import": "./dist/catalog.js",
       "require": "./dist/catalog.js"
     },
+    "./order": {
+      "types": "./dist/order.d.ts",
+      "import": "./dist/order.js",
+      "require": "./dist/order.js"
+    },
     "./roles": {
       "types": "./dist/roles.d.ts",
       "import": "./dist/roles.js",
       "require": "./dist/roles.js"
     },
     "./auth.proto": "./proto/auth.proto",
-    "./catalog.proto": "./proto/catalog.proto"
+    "./catalog.proto": "./proto/catalog.proto",
+    "./order.proto": "./proto/order.proto"
   },
   "scripts": {
-    "generate": "grpc_tools_node_protoc -I=proto --ts_proto_out=src/generated --ts_proto_opt=nestJs=true,esModuleInterop=true,importSuffix=.js,addGrpcMetadata=true proto/auth.proto proto/catalog.proto",
+    "generate": "grpc_tools_node_protoc -I=proto --ts_proto_out=src/generated --ts_proto_opt=nestJs=true,esModuleInterop=true,importSuffix=.js,addGrpcMetadata=true proto/auth.proto proto/catalog.proto proto/order.proto",
     "build": "pnpm run generate && tsc -p tsconfig.json"
   },
   "dependencies": {

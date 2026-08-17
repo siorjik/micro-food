@@ -1,0 +1,1 @@
+export const CATALOG_GRPC_CLIENT = Symbol('CATALOG_GRPC_CLIENT')

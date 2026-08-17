@@ -1,0 +1,1 @@
+export const ORDER_GRPC_CLIENT = Symbol('ORDER_GRPC_CLIENT')
