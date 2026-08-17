@@ -9,6 +9,7 @@ Micro Food is a pnpm monorepo for a food-platform backend built with NestJS micr
 | `@food/api-gateway`     | Public HTTP entry point. Converts HTTP requests into internal gRPC calls. | `http://localhost:8080/api/v1` |
 | `@food/auth-service`    | Authentication microservice and owner of the `auth` PostgreSQL schema.    | `localhost:5051` (gRPC)        |
 | `@food/catalog-service` | Catalog microservice and owner of the `catalog` PostgreSQL schema.        | `localhost:5052` (gRPC)        |
+| `@food/orders-service`  | Orders domain service scaffold, ready for order workflow development.     | `http://localhost:3001`        |
 | `@food/contracts`       | Shared protobuf definitions and generated TypeScript/NestJS types.        | Not a runnable service         |
 | `@food/redis`           | Shared NestJS/ioredis connection infrastructure for future services.      | Not a runnable service         |
 
@@ -89,6 +90,12 @@ JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
 ```
 
+Create `apps/orders-service/.env` if the default bootstrap port needs to be changed:
+
+```dotenv
+ORDERS_PORT=3001
+```
+
 | Variable                     | App          | Description                                        | Default           |
 | ---------------------------- | ------------ | -------------------------------------------------- | ----------------- |
 | `PORT`                       | API gateway  | Public HTTP port                                   | `8080`            |
@@ -109,6 +116,7 @@ JWT_AUDIENCE=micro-food-api
 | `JWT_AUDIENCE`               | All services | Expected JWT audience                              | `micro-food-api`  |
 | `CATALOG_GRPC_URL`           | Catalog      | Address on which the gRPC server listens           | `0.0.0.0:5052`    |
 | `DATABASE_URL`               | Catalog      | Shared PostgreSQL database containing `catalog`    | Required          |
+| `ORDERS_PORT`                | Orders       | Orders service bootstrap HTTP port                 | `3001`            |
 
 The private value belongs only in the auth service environment. The matching public value is shared with the API Gateway, auth service, and catalog service so each can verify access tokens.
 
@@ -130,6 +138,22 @@ Start one service:
 pnpm dev:gateway
 pnpm dev:auth
 pnpm dev:catalog
+pnpm dev:orders
+```
+
+Check the initialized Orders Service directly:
+
+```bash
+curl http://localhost:3001
+```
+
+Expected response:
+
+```json
+{
+  "service": "orders-service",
+  "status": "ok"
+}
 ```
 
 Check the current HTTP-to-gRPC integration:
