@@ -1,6 +1,5 @@
 import 'dotenv/config'
 
-import { AUTH_PROTO_PATH } from '@food/contracts/auth'
 import { createAuthService } from './app.factory'
 
 async function bootstrap() {
@@ -9,6 +8,6 @@ async function bootstrap() {
   app.enableShutdownHooks()
   await app.listen()
 
-  console.log('🔓 auth service running, protoPath', AUTH_PROTO_PATH)
+  console.log('🔓 auth service running on process.env.AUTH_GRPC_URL', process.env.AUTH_GRPC_URL)
 }
 void bootstrap()

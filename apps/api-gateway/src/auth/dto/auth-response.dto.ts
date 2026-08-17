@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger'
+import { UserRole } from '@food/contracts/roles'
 import type {
   AuthUser,
   CheckResponse,
@@ -30,8 +31,8 @@ export class RegisterResponseDto implements RegisterResponse {
   @ApiProperty({ example: 'Test User' })
   name!: string
 
-  @ApiProperty({ example: 'customer', enum: ['customer', 'admin', 'kitchen'] })
-  role!: string
+  @ApiProperty({ example: UserRole.Customer, enum: UserRole })
+  role!: UserRole
 
   @ApiProperty({ format: 'date-time', example: '2026-08-08T10:00:00.000Z' })
   createdAt!: string
@@ -47,8 +48,8 @@ export class UserResponseDto implements AuthUser {
   @ApiProperty({ example: 'Test User' })
   name!: string
 
-  @ApiProperty({ example: 'customer', enum: ['customer', 'admin', 'kitchen'] })
-  role!: string
+  @ApiProperty({ example: UserRole.Customer, enum: UserRole })
+  role!: UserRole
 
   @ApiProperty({ format: 'date-time', example: '2026-08-08T10:00:00.000Z' })
   createdAt!: string
@@ -85,8 +86,8 @@ export class AuthenticatedUserDto {
   @ApiProperty({ example: 'user@example.com' })
   email!: string
 
-  @ApiProperty({ example: 'customer', enum: ['customer', 'admin', 'kitchen'] })
-  role!: string
+  @ApiProperty({ example: UserRole.Customer, enum: UserRole })
+  role!: UserRole
 }
 
 export class UpdatePasswordResponseDto implements UpdatePasswordResponse {

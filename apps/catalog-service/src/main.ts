@@ -6,6 +6,8 @@ async function bootstrap() {
   const app = await createCatalogService()
 
   app.enableShutdownHooks()
-  await app.listen(process.env.CATALOG_PORT ?? 3000)
+  await app.listen()
+
+  console.log('🍔 catalog service running on process.env.CATALOG_GRPC_URL', process.env.CATALOG_GRPC_URL)
 }
 void bootstrap()

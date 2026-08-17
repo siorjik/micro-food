@@ -8,7 +8,7 @@ Micro Food is a pnpm monorepo for a food-platform backend built with NestJS micr
 | ----------------------- | ------------------------------------------------------------------------- | ------------------------------ |
 | `@food/api-gateway`     | Public HTTP entry point. Converts HTTP requests into internal gRPC calls. | `http://localhost:8080/api/v1` |
 | `@food/auth-service`    | Authentication microservice and owner of the `auth` PostgreSQL schema.    | `localhost:5051` (gRPC)        |
-| `@food/catalog-service` | Catalog microservice scaffold, ready for catalog domain development.      | `http://localhost:3000`        |
+| `@food/catalog-service` | Catalog microservice and owner of the `catalog` PostgreSQL schema.        | `localhost:5052` (gRPC)        |
 | `@food/contracts`       | Shared protobuf definitions and generated TypeScript/NestJS types.        | Not a runnable service         |
 | `@food/redis`           | Shared NestJS/ioredis connection infrastructure for future services.      | Not a runnable service         |
 
@@ -20,6 +20,16 @@ HTTP client
     -> API Gateway
     -> AuthService.Check (gRPC)
     -> Auth Service
+```
+
+Catalog request flow:
+
+```text
+Authenticated HTTP client
+    -> API Gateway JWT and role guards
+    -> CatalogService method (gRPC with bearer metadata)
+    -> Catalog Service JWT and role guards
+    -> catalog PostgreSQL schema
 ```
 
 ## Requirements
@@ -45,6 +55,7 @@ Create `apps/api-gateway/.env`:
 ```dotenv
 PORT=8080
 AUTH_GRPC_URL=localhost:5051
+CATALOG_GRPC_URL=localhost:5052
 REDIS_URL=redis://localhost:6379
 THROTTLE_TTL_MS=60000
 THROTTLE_LIMIT=100
@@ -71,14 +82,18 @@ JWT_AUDIENCE=micro-food-api
 Create `apps/catalog-service/.env` using the same PostgreSQL database as the auth service:
 
 ```dotenv
-CATALOG_PORT=3000
+CATALOG_GRPC_URL=0.0.0.0:5052
 DATABASE_URL=postgresql://localhost:5432/micro-food
+JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
 ```
 
 | Variable                     | App          | Description                                        | Default           |
 | ---------------------------- | ------------ | -------------------------------------------------- | ----------------- |
 | `PORT`                       | API gateway  | Public HTTP port                                   | `8080`            |
 | `AUTH_GRPC_URL`              | API gateway  | Address used to reach the auth service             | `localhost:5051`  |
+| `CATALOG_GRPC_URL`           | API gateway  | Address used to reach the catalog service          | `localhost:5052`  |
 | `REDIS_URL`                  | API gateway  | Redis connection URL                               | Required          |
 | `THROTTLE_TTL_MS`            | API gateway  | Default rate-limit window in milliseconds          | `60000`           |
 | `THROTTLE_LIMIT`             | API gateway  | Default maximum requests per route and IP address  | `100`             |
@@ -87,15 +102,15 @@ DATABASE_URL=postgresql://localhost:5432/micro-food
 | `AUTH_GRPC_URL`              | Auth service | Address on which the gRPC server listens           | `0.0.0.0:5051`    |
 | `DATABASE_URL`               | Auth service | PostgreSQL connection string used by Drizzle       | Required          |
 | `JWT_ACCESS_PRIVATE`         | Auth service | Base64 P-256 private key used to sign JWTs         | Required          |
-| `JWT_ACCESS_PUBLIC`          | Both         | Base64 P-256 public key used to verify JWTs        | Required          |
+| `JWT_ACCESS_PUBLIC`          | All services | Base64 P-256 public key used to verify JWTs        | Required          |
 | `ACCESS_TOKEN_TTL_SECONDS`   | Auth service | Access-token lifetime in seconds                   | Required          |
 | `REFRESH_TOKEN_TTL_SECONDS`  | Auth service | Absolute refresh-session lifetime in seconds       | Required          |
-| `JWT_ISSUER`                 | Both         | Expected JWT issuer                                | `micro-food-auth` |
-| `JWT_AUDIENCE`               | Both         | Expected JWT audience                              | `micro-food-api`  |
-| `CATALOG_PORT`               | Catalog      | Catalog service HTTP bootstrap port                | `3000`            |
+| `JWT_ISSUER`                 | All services | Expected JWT issuer                                | `micro-food-auth` |
+| `JWT_AUDIENCE`               | All services | Expected JWT audience                              | `micro-food-api`  |
+| `CATALOG_GRPC_URL`           | Catalog      | Address on which the gRPC server listens           | `0.0.0.0:5052`    |
 | `DATABASE_URL`               | Catalog      | Shared PostgreSQL database containing `catalog`    | Required          |
 
-The private value belongs only in the auth service environment. The matching public value is safe to share with both the API Gateway and auth service so each can verify access tokens.
+The private value belongs only in the auth service environment. The matching public value is shared with the API Gateway, auth service, and catalog service so each can verify access tokens.
 
 Leave `COOKIE_DOMAIN` empty for localhost. In production, use only a hostname such as `api.example.com` or `.example.com`; do not include `http://`, a port, or a URL path. The refresh-cookie path is configured separately as `/api/v1/auth`.
 

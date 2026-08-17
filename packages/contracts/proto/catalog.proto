@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package catalog.v1;
+
+service CatalogService {
+  rpc CreateCategory (CreateCategoryRequest) returns (Category);
+  rpc CreateMenuItem (CreateMenuItemRequest) returns (MenuItem);
+  rpc GetMenu (GetMenuRequest) returns (GetMenuResponse);
+  rpc GetMenuItemById (GetMenuItemByIdRequest) returns (MenuItem);
+  rpc GetMenuItemsByIds (GetMenuItemsByIdsRequest) returns (GetMenuItemsByIdsResponse);
+}
+
+message CreateCategoryRequest {
+  string name = 1;
+  optional string description = 2;
+}
+
+message CreateMenuItemRequest {
+  string category_id = 1;
+  string name = 2;
+  optional string description = 3;
+  string price = 4;
+  optional bool is_available = 5;
+}
+
+message GetMenuRequest {}
+
+message GetMenuItemByIdRequest {
+  string id = 1;
+}
+
+message GetMenuItemsByIdsRequest {
+  repeated string ids = 1;
+}
+
+message Category {
+  string id = 1;
+  string name = 2;
+  optional string description = 3;
+  string created_at = 4;
+  string updated_at = 5;
+  repeated MenuItem menu_items = 6;
+}
+
+message MenuItem {
+  string id = 1;
+  string category_id = 2;
+  string name = 3;
+  optional string description = 4;
+  string price = 5;
+  bool is_available = 6;
+  string created_at = 7;
+  string updated_at = 8;
+}
+
+message GetMenuResponse {
+  repeated Category categories = 1;
+}
+
+message GetMenuItemsByIdsResponse {
+  repeated MenuItem menu_items = 1;
+}

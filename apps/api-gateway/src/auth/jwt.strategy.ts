@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { PassportStrategy } from '@nestjs/passport'
 import { ExtractJwt, Strategy } from 'passport-jwt'
+import { isUserRole } from '@food/contracts/roles'
 import type { AccessTokenPayload, AuthenticatedUser } from './access-token.types'
 
 @Injectable()
@@ -18,7 +19,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   validate(payload: AccessTokenPayload): AuthenticatedUser {
-    if (payload.type !== 'access' || !payload.sub || !payload.sid || !payload.email || !payload.role || !payload.jti) {
+    if (
+      payload.type !== 'access' ||
+      !payload.sub ||
+      !payload.sid ||
+      !payload.email ||
+      !isUserRole(payload.role) ||
+      !payload.jti
+    ) {
       throw new UnauthorizedException()
     }
 

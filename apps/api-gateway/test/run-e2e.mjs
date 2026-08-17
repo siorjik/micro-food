@@ -12,6 +12,7 @@ const databaseUrl =
   createTestDatabaseUrl(process.env.DATABASE_URL ?? 'postgresql://localhost:5432/postgres')
 const redisUrl = process.env.E2E_REDIS_URL ?? 'redis://localhost:6379/15'
 const authGrpcUrl = process.env.E2E_AUTH_GRPC_URL ?? 'localhost:55051'
+const catalogGrpcUrl = process.env.E2E_CATALOG_GRPC_URL ?? 'localhost:55052'
 
 assertTestDatabase(databaseUrl)
 assertTestRedisDatabase(redisUrl)
@@ -21,11 +22,16 @@ const testEnvironment = {
   ...process.env,
   E2E_DATABASE_URL: databaseUrl,
   E2E_REDIS_URL: redisUrl,
-  E2E_AUTH_GRPC_URL: authGrpcUrl
+  E2E_AUTH_GRPC_URL: authGrpcUrl,
+  E2E_CATALOG_GRPC_URL: catalogGrpcUrl
 }
 
 runPnpm(['build'], testEnvironment)
 runPnpm(['--filter', '@food/auth-service', 'db:migrate'], {
+  ...testEnvironment,
+  DATABASE_URL: databaseUrl
+})
+runPnpm(['--filter', '@food/catalog-service', 'db:migrate'], {
   ...testEnvironment,
   DATABASE_URL: databaseUrl
 })
