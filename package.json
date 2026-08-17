@@ -19,7 +19,7 @@
     "dev:gateway": "pnpm --filter @food/api-gateway start:dev",
     "dev:auth": "pnpm --filter @food/auth-service start:dev",
     "dev:catalog": "pnpm --filter @food/catalog-service start:dev",
-    "dev:orders": "pnpm --filter @food/orders-service start:dev",
+    "dev:order": "pnpm --filter @food/order-service start:dev",
     "contracts:generate": "pnpm --filter @food/contracts generate",
     "contracts:build": "pnpm --filter @food/contracts build",
     "build": "pnpm -r build",

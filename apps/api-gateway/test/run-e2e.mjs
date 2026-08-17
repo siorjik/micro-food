@@ -35,6 +35,10 @@ runPnpm(['--filter', '@food/catalog-service', 'db:migrate'], {
   ...testEnvironment,
   DATABASE_URL: databaseUrl
 })
+runPnpm(['--filter', '@food/order-service', 'db:migrate'], {
+  ...testEnvironment,
+  DATABASE_URL: databaseUrl
+})
 runPnpm(['--filter', '@food/api-gateway', 'test:e2e'], testEnvironment)
 
 async function ensureDatabaseExists(connectionString) {

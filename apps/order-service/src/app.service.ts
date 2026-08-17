@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 
 export interface ServiceStatus {
-  service: 'orders-service'
+  service: 'order-service'
   status: 'ok'
 }
 
@@ -9,7 +9,7 @@ export interface ServiceStatus {
 export class AppService {
   getStatus(): ServiceStatus {
     return {
-      service: 'orders-service',
+      service: 'order-service',
       status: 'ok'
     }
   }
