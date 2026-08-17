@@ -2,7 +2,7 @@ import { type CanActivate, type ExecutionContext, ForbiddenException, Injectable
 import { Reflector } from '@nestjs/core'
 import type { Request } from 'express'
 import type { UserRole } from '@food/contracts/roles'
-import type { AuthenticatedUser } from './access-token.types'
+import type { AuthenticatedUser } from './authenticated-user.types'
 import { ROLES_METADATA } from './roles.decorator'
 
 interface AuthenticatedRequest extends Request {

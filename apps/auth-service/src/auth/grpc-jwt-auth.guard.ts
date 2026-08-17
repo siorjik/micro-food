@@ -2,12 +2,8 @@ import { type CanActivate, type ExecutionContext, Injectable } from '@nestjs/com
 import { JwtService } from '@nestjs/jwt'
 import { RpcException } from '@nestjs/microservices'
 import { status, type Metadata } from '@grpc/grpc-js'
+import { isAccessTokenPayload } from '@food/contracts/access-token'
 import { AUTHENTICATED_USER_ID_METADATA, AUTHORIZATION_METADATA } from './grpc-auth.constants'
-
-interface AccessTokenPayload {
-  sub: string
-  type: string
-}
 
 @Injectable()
 export class GrpcJwtAuthGuard implements CanActivate {
@@ -23,9 +19,9 @@ export class GrpcJwtAuthGuard implements CanActivate {
     }
 
     try {
-      const payload = await this.jwtService.verifyAsync<AccessTokenPayload>(token)
+      const payload = await this.jwtService.verifyAsync<Record<string, unknown>>(token)
 
-      if (payload.type !== 'access' || !payload.sub) {
+      if (!isAccessTokenPayload(payload)) {
         unauthenticated()
       }
 

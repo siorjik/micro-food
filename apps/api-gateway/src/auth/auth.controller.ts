@@ -21,7 +21,7 @@ import {
 import { catchError, map, type Observable, of, tap, throwError } from 'rxjs'
 import type { Request, Response } from 'express'
 import { AuthService } from './auth.service'
-import type { AuthenticatedUser } from './access-token.types'
+import type { AuthenticatedUser } from './authenticated-user.types'
 import { REFRESH_TOKEN_COOKIE } from './auth.constants'
 import {
   AuthenticatedUserDto,
