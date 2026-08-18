@@ -1,0 +1,279 @@
+---
+title: API Gateway
+service: '@food/api-gateway'
+status: implemented
+last_updated: 2026-08-18
+doc_sync:
+  triggers:
+    - apps/api-gateway/src/**
+    - apps/api-gateway/test/**
+    - apps/api-gateway/package.json
+    - packages/contracts/proto/auth.proto
+    - packages/contracts/proto/catalog.proto
+    - packages/contracts/proto/order.proto
+    - packages/contracts/src/access-token.ts
+    - packages/contracts/src/roles.ts
+    - packages/redis/src/**
+    - package.json
+    - compose.yaml
+  instructions:
+    - Recheck routes, validation, authentication, authorization, cookies, throttling, and gRPC error mappings.
+    - Update last_updated when this document changes materially.
+---
+
+# API Gateway
+
+The API Gateway is the public HTTP entry point for Micro Food. It validates incoming requests, authenticates access tokens, applies rate limits, exposes OpenAPI documentation, and translates HTTP requests into internal gRPC calls.
+
+The Gateway does not own business data or a PostgreSQL schema. Domain rules and persistence remain in the downstream services, which independently authenticate protected gRPC calls.
+
+## Responsibilities
+
+- Expose the versioned REST API under `/api/v1`.
+- Validate and normalize HTTP request data.
+- Verify ES256 access tokens and attach the authenticated identity to requests.
+- Enforce route-level roles before forwarding privileged operations.
+- Manage the refresh token cookie without exposing the token in JSON responses.
+- Forward bearer credentials to protected downstream gRPC methods.
+- Convert known gRPC failures into appropriate HTTP exceptions.
+- Apply Redis-backed rate limits across Gateway instances.
+- Produce request completion logs and Swagger documentation.
+
+The Gateway does not:
+
+- Issue or persist authentication tokens.
+- Read or write domain tables directly.
+- calculate catalog prices or order totals.
+- Replace authorization checks inside downstream services.
+
+## Runtime dependencies
+
+| Dependency        | Default address        | Purpose                                                                   |
+| ----------------- | ---------------------- | ------------------------------------------------------------------------- |
+| Auth Service      | `localhost:5051`       | Registration, login, refresh sessions, logout, and user updates           |
+| Catalog Service   | `localhost:5052`       | Categories, menu items, and menu reads                                    |
+| Order Service     | `localhost:5053`       | Order creation                                                            |
+| Redis             | No application default | Shared throttling counters and blocks                                     |
+| `@food/contracts` | Workspace package      | Protobuf files, generated gRPC types, roles, and token payload validation |
+| `@food/redis`     | Workspace package      | Redis connection and lifecycle management                                 |
+
+PostgreSQL and RabbitMQ are not direct Gateway dependencies.
+
+## Request flow
+
+```text
+HTTP client
+  -> request logging
+  -> cookie parsing
+  -> URI versioning and /api prefix
+  -> global validation
+  -> Redis-backed throttling
+  -> JWT and optional role guards
+  -> controller
+  -> gRPC client with bearer metadata when required
+  -> domain service
+  -> mapped HTTP response
+```
+
+Protected domain operations are checked twice. The Gateway verifies the access token before accepting the HTTP request, then forwards the original `Authorization` header so the receiving service can verify it independently.
+
+## HTTP API
+
+All API routes use the `/api/v1` prefix. Interactive OpenAPI documentation is served separately at `/docs`.
+
+### General
+
+| Method | Route     | Authentication | Description                                             |
+| ------ | --------- | -------------- | ------------------------------------------------------- |
+| `GET`  | `/api/v1` | None           | Returns the current placeholder `Hello World!` response |
+
+### Authentication
+
+| Method  | Route                      | Authentication          | Description                                                    |
+| ------- | -------------------------- | ----------------------- | -------------------------------------------------------------- |
+| `GET`   | `/api/v1/auth/check`       | None                    | Checks Auth Service availability                               |
+| `POST`  | `/api/v1/auth/register`    | None                    | Registers a user with the customer role                        |
+| `POST`  | `/api/v1/auth/login`       | None                    | Returns an access token and sets a refresh cookie              |
+| `POST`  | `/api/v1/auth/refresh`     | Refresh cookie          | Rotates the refresh token and returns a new access token       |
+| `POST`  | `/api/v1/auth/logout`      | Optional refresh cookie | Revokes the current session when present and clears the cookie |
+| `GET`   | `/api/v1/auth/me`          | Bearer token            | Returns the identity contained in the access token             |
+| `PATCH` | `/api/v1/auth/me`          | Bearer token            | Updates the authenticated user's email and/or name             |
+| `PATCH` | `/api/v1/auth/me/password` | Bearer token            | Changes the password and clears the current refresh cookie     |
+
+### Catalog
+
+Every catalog route requires a bearer token.
+
+| Method | Route                            | Required role          | Description                                                       |
+| ------ | -------------------------------- | ---------------------- | ----------------------------------------------------------------- |
+| `POST` | `/api/v1/catalog/categories`     | `admin` or `kitchen`   | Creates a category                                                |
+| `POST` | `/api/v1/catalog/menu-items`     | `admin` or `kitchen`   | Creates a menu item                                               |
+| `GET`  | `/api/v1/catalog/menu`           | Any authenticated role | Returns categories and their available items                      |
+| `GET`  | `/api/v1/catalog/menu-items`     | Any authenticated role | Returns 1–100 items selected with repeated `ids` query parameters |
+| `GET`  | `/api/v1/catalog/menu-items/:id` | Any authenticated role | Returns one menu item by UUID                                     |
+
+### Orders
+
+| Method | Route            | Authentication | Description                                              |
+| ------ | ---------------- | -------------- | -------------------------------------------------------- |
+| `POST` | `/api/v1/orders` | Bearer token   | Creates an order containing 1–100 requested item entries |
+
+Each requested order item requires a menu-item UUID and an integer quantity from 1 through 100. Prices and customer IDs are not accepted from the client.
+
+## Request validation
+
+The global `ValidationPipe` enables transformation, removes no declared fields, and rejects unknown fields with `forbidNonWhitelisted`. Notable constraints include:
+
+- Emails are trimmed, converted to lowercase, validated, and limited to 100 characters.
+- Passwords are limited to 128 characters; new passwords require at least 8 characters.
+- User and catalog names are trimmed and must contain 2–100 characters.
+- Catalog descriptions are optional and limited to 500 characters.
+- Menu-item prices are decimal strings with no more than eight integer digits and two fractional digits.
+- Path and item identifiers must be UUIDs.
+- Menu-item lookup and order item arrays contain 1–100 entries.
+
+Validation is repeated where appropriate by downstream services; HTTP DTO validation is not the domain's only trust boundary.
+
+## Authentication and authorization
+
+The Passport JWT strategy reads a bearer token from the `Authorization` header and verifies:
+
+- ES256 signature using `JWT_ACCESS_PUBLIC`.
+- Token expiration.
+- Issuer, defaulting to `micro-food-auth`.
+- Audience, defaulting to `micro-food-api`.
+- The shared access-token payload shape.
+
+A valid payload becomes an authenticated request identity containing `id`, `email`, and `role`. Catalog write routes additionally use `RolesGuard` and accept only `admin` and `kitchen` roles.
+
+## Refresh cookie
+
+The refresh token is stored in the cookie named by `REFRESH_TOKEN_COOKIE` and is never returned in public login or refresh JSON.
+
+Cookie properties:
+
+| Property   | Value                                    |
+| ---------- | ---------------------------------------- |
+| `HttpOnly` | Always enabled                           |
+| `SameSite` | `Strict`                                 |
+| `Secure`   | Enabled when `NODE_ENV=production`       |
+| Path       | `/api/v1/auth`                           |
+| Domain     | Optional `COOKIE_DOMAIN` hostname        |
+| Lifetime   | Supplied by Auth Service for the session |
+
+`COOKIE_DOMAIN` must be a hostname without a protocol, port, path, or whitespace. Leave it empty during localhost development.
+
+Refresh failures clear the cookie. Logout is intentionally idempotent from the HTTP client's perspective: a missing cookie still returns success.
+
+## Throttling
+
+Throttling is applied globally per route and client IP. Redis stores counters and block markers atomically, allowing multiple Gateway instances to share limits.
+
+Default values are configurable. Sensitive authentication routes override them:
+
+| Route                            | Limit            | Block duration |
+| -------------------------------- | ---------------- | -------------- |
+| `POST /api/v1/auth/register`     | 5 per 10 minutes | 10 minutes     |
+| `POST /api/v1/auth/login`        | 10 per minute    | 5 minutes      |
+| `POST /api/v1/auth/refresh`      | 30 per minute    | 1 minute       |
+| `PATCH /api/v1/auth/me/password` | 5 per 15 minutes | 15 minutes     |
+
+Invalid throttling environment values prevent startup. When running behind a reverse proxy, Express trust-proxy configuration must be reviewed so rate limits use the actual client IP.
+
+## gRPC error mapping
+
+The Gateway translates recognized downstream status codes into HTTP exceptions.
+
+| gRPC status           | HTTP behavior                                                       |
+| --------------------- | ------------------------------------------------------------------- |
+| `INVALID_ARGUMENT`    | `400 Bad Request`                                                   |
+| `UNAUTHENTICATED`     | `401 Unauthorized`                                                  |
+| `PERMISSION_DENIED`   | `403 Forbidden`                                                     |
+| `NOT_FOUND`           | `404 Not Found`                                                     |
+| `ALREADY_EXISTS`      | `409 Conflict` for Auth operations                                  |
+| `FAILED_PRECONDITION` | `409 Conflict` for Order operations                                 |
+| `UNAVAILABLE`         | `503 Service Unavailable`                                           |
+| Other failures        | `500 Internal Server Error` with a generic service-specific message |
+
+This mapping is implemented separately in the Auth, Catalog, and Order Gateway clients. When a protobuf service adds a new error status, update both the relevant mapping and this table.
+
+## Configuration
+
+Create `apps/api-gateway/.env` for local development.
+
+| Variable                     | Required | Default           | Description                                             |
+| ---------------------------- | -------- | ----------------- | ------------------------------------------------------- |
+| `PORT`                       | No       | `8080`            | Public HTTP port                                        |
+| `AUTH_GRPC_URL`              | No       | `localhost:5051`  | Auth Service gRPC address                               |
+| `CATALOG_GRPC_URL`           | No       | `localhost:5052`  | Catalog Service gRPC address                            |
+| `ORDER_GRPC_URL`             | No       | `localhost:5053`  | Order Service gRPC address                              |
+| `REDIS_URL`                  | Yes      | —                 | Redis connection URL                                    |
+| `JWT_ACCESS_PUBLIC`          | Yes      | —                 | Base64-encoded P-256 public key                         |
+| `JWT_ISSUER`                 | No       | `micro-food-auth` | Expected access-token issuer                            |
+| `JWT_AUDIENCE`               | No       | `micro-food-api`  | Expected access-token audience                          |
+| `THROTTLE_TTL_MS`            | No       | `60000`           | Default rate-limit window in milliseconds               |
+| `THROTTLE_LIMIT`             | No       | `100`             | Default maximum requests per route and client IP        |
+| `THROTTLE_BLOCK_DURATION_MS` | No       | `60000`           | Default block duration in milliseconds                  |
+| `COOKIE_DOMAIN`              | No       | Host-only cookie  | Optional refresh-cookie domain                          |
+| `NODE_ENV`                   | No       | —                 | Enables secure refresh cookies when set to `production` |
+
+The Gateway requires only the public JWT key. The private signing key must remain exclusive to Auth Service.
+
+## Development and operations
+
+From the repository root:
+
+```bash
+pnpm infra:up
+pnpm dev:gateway
+```
+
+Useful commands:
+
+```bash
+pnpm --filter @food/api-gateway build
+pnpm --filter @food/api-gateway test
+pnpm test:e2e
+```
+
+The Gateway logs completed requests with method, path, HTTP status, duration, and client IP. Responses below 400 use the normal log level, 4xx responses use warning, and 5xx responses use error.
+
+## Testing
+
+Gateway E2E tests are the main integration coverage and run the real Gateway, Auth, Catalog, and Order applications against PostgreSQL and Redis. The root runner uses isolated database and service settings and includes safety checks for destructive cleanup.
+
+Current E2E files cover registration, login, and catalog behavior. A dedicated order E2E suite is not currently present.
+
+The package also declares a Jest unit-test command, but there are currently no matching unit tests under `apps/api-gateway/src`.
+
+## Source map
+
+```text
+apps/api-gateway/
+├── src/
+│   ├── app.factory.ts             # HTTP application, validation, versioning, and Swagger
+│   ├── app.module.ts              # Root dependency composition
+│   ├── http-request-logger.ts     # Request completion logging
+│   ├── auth/                      # Auth routes, JWT, roles, cookies, and Auth gRPC client
+│   ├── catalog/                   # Catalog routes and Catalog gRPC client
+│   ├── order/                     # Order routes and Order gRPC client
+│   └── throttling/                # Global Redis-backed throttling
+├── test/                          # Multi-service E2E suites and runner
+└── package.json
+```
+
+## Documentation maintenance
+
+The `doc_sync.triggers` front matter identifies source paths whose changes can make this page stale. The documentation automation should compare changed paths with these patterns, request a review of this file, and update `last_updated` only after its contents have been reconciled with the implementation.
+
+When updating the Gateway, verify at minimum:
+
+- Route paths, methods, status codes, and Swagger descriptions.
+- DTO normalization and validation constraints.
+- Public versus protected routes and role requirements.
+- Bearer metadata forwarding to downstream services.
+- Refresh-cookie attributes and clearing behavior.
+- Rate limits and Redis key behavior.
+- gRPC-to-HTTP status mappings.
+- Environment variables, defaults, and startup requirements.
+- Unit and E2E coverage statements.

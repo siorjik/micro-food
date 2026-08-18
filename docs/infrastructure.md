@@ -1,0 +1,67 @@
+---
+title: Infrastructure
+last_updated: 2026-08-18
+doc_sync:
+  triggers:
+    - compose.yaml
+    - .env.example
+    - package.json
+    - packages/redis/src/**
+    - apps/api-gateway/src/throttling/**
+  instructions:
+    - Recheck images, ports, credentials, health checks, volumes, network, Redis usage, and RabbitMQ implementation status.
+    - Update last_updated when this document changes materially.
+---
+
+# Infrastructure
+
+The root Compose stack supplies PostgreSQL, Redis, and RabbitMQ on the shared `micro_food` network. It does not currently build or run application containers.
+
+## Commands
+
+```bash
+pnpm infra:up
+pnpm infra:rabbitmq:up
+pnpm infra:logs
+pnpm infra:down
+```
+
+`infra:down` retains named volumes. Run `docker compose down --volumes` only when intentionally deleting all local infrastructure data.
+
+## Connections
+
+| Service    | Host connection                                                | Container connection                                          |
+| ---------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
+| PostgreSQL | `postgresql://micro_food:micro_food@localhost:5432/micro_food` | `postgresql://micro_food:micro_food@postgres:5432/micro_food` |
+| Redis      | `redis://localhost:6379`                                       | `redis://redis:6379`                                          |
+| RabbitMQ   | `amqp://micro_food:micro_food@localhost:5672`                  | `amqp://micro_food:micro_food@rabbitmq:5672`                  |
+
+RabbitMQ management UI: [http://localhost:15672](http://localhost:15672), using the default local username and password `micro_food`.
+
+All published ports bind to `127.0.0.1`. PostgreSQL, Redis, and RabbitMQ each use a persistent named volume and a health check.
+
+## Compose overrides
+
+The root `.env.example` lists optional image, credential, port, and network overrides. Copy it only when overrides are needed:
+
+```bash
+cp .env.example .env
+```
+
+Changing Compose credentials or ports does not update application `.env` files automatically.
+
+## Current application usage
+
+- Auth, Catalog, and Order connect directly to PostgreSQL.
+- API Gateway connects to Redis for shared throttling state.
+- `@food/redis` manages the Redis client lifecycle and graceful shutdown.
+- RabbitMQ is provisioned for future messaging but is not referenced by application code.
+
+Feature-specific Redis behavior belongs outside `@food/redis`. The package provides connection infrastructure, while Gateway owns the throttling algorithm and keys.
+
+## Operational notes
+
+- Database services verify connectivity during application startup and fail fast.
+- Redis is required for Gateway startup; throttling has no in-memory fallback.
+- No application health/readiness endpoints cover PostgreSQL, Redis, or RabbitMQ collectively.
+- No production container or deployment definitions are currently present.

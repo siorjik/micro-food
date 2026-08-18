@@ -1,0 +1,84 @@
+---
+title: Architecture
+last_updated: 2026-08-18
+doc_sync:
+  triggers:
+    - apps/**/src/**
+    - packages/**/src/**
+    - packages/contracts/proto/**
+    - pnpm-workspace.yaml
+    - compose.yaml
+  instructions:
+    - Recheck components, ownership boundaries, communication paths, security boundaries, and infrastructure usage.
+    - Update last_updated when this document changes materially.
+---
+
+# Architecture
+
+Micro Food is a NestJS backend organized as a pnpm monorepo. External clients use HTTP through API Gateway; internal synchronous communication uses gRPC and shared protobuf contracts.
+
+## Components
+
+| Workspace               | Type             | Responsibility                                                                 | Owned data                  |
+| ----------------------- | ---------------- | ------------------------------------------------------------------------------ | --------------------------- |
+| `@food/api-gateway`     | HTTP application | Public API, validation, cookies, JWT/role guards, throttling, gRPC translation | None                        |
+| `@food/auth-service`    | gRPC service     | Users, credentials, JWTs, refresh sessions                                     | PostgreSQL `auth` schema    |
+| `@food/catalog-service` | gRPC service     | Categories, menu items, availability                                           | PostgreSQL `catalog` schema |
+| `@food/order-service`   | gRPC service     | Checkout validation, totals, order persistence                                 | PostgreSQL `orders` schema  |
+| `@food/contracts`       | Shared library   | Protobuf definitions, generated NestJS types, token/role types                 | None                        |
+| `@food/redis`           | Shared library   | NestJS Redis connection infrastructure                                         | None                        |
+
+## Communication map
+
+```text
+HTTP client
+    |
+    v
+API Gateway -----> Auth Service
+    |                  |
+    |                  v
+    |              auth schema
+    |
+    +-----------> Catalog Service <----------+
+    |                  |                     |
+    |                  v                     |
+    |              catalog schema            |
+    |                                        |
+    +-----------> Order Service -------------+
+                       |
+                       v
+                   orders schema
+
+API Gateway -----> Redis (rate limits)
+```
+
+All services currently share one PostgreSQL database server and database, but schema ownership is exclusive. Services must not query another service's schema directly. Order Service obtains catalog data through gRPC and stores checkout snapshots rather than joining Catalog tables.
+
+## Security boundaries
+
+API Gateway validates access tokens and roles for HTTP requests. Auth, Catalog, and Order services validate protected gRPC requests again. This defense-in-depth boundary matters because internal services may eventually be reached by callers other than the Gateway.
+
+Auth Service alone receives the JWT private key. Other services receive only the matching public key. Bearer tokens are forwarded through gRPC metadata where downstream identity is required.
+
+Refresh tokens are different: Gateway manages their `HttpOnly` cookie, while Auth Service verifies, rotates, hashes, and revokes them.
+
+## Data consistency
+
+- Service-local writes use PostgreSQL transactions where required.
+- There are no foreign keys across service-owned schemas.
+- Order creation reads Catalog synchronously, then writes Orders transactionally.
+- Catalog changes between lookup and order persistence are not covered by a distributed transaction.
+- RabbitMQ is provisioned but no service currently publishes or consumes messages.
+
+## Synchronous failure behavior
+
+Gateway maps known gRPC errors to HTTP responses. A downstream service outage therefore affects the corresponding endpoint immediately. Order creation also depends on Catalog availability. There are no retries, circuit breakers, queues, or asynchronous fallbacks in the current application layer.
+
+## Extension rules
+
+- Add independently runnable services under `apps/`.
+- Add shared runtime libraries and contracts under `packages/`.
+- Define cross-service APIs in protobuf rather than importing another service's implementation.
+- Keep database access within the owning service and schema.
+- Treat monetary values as decimal strings at boundaries and integer cents during calculations.
+- Update the affected service and shared documentation when a `doc_sync` trigger matches.

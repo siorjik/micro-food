@@ -1,0 +1,64 @@
+---
+title: gRPC Contracts
+last_updated: 2026-08-18
+doc_sync:
+  triggers:
+    - packages/contracts/proto/**
+    - packages/contracts/src/**
+    - packages/contracts/package.json
+    - apps/**/src/**
+    - package.json
+  instructions:
+    - Recheck RPCs, messages, exports, generation commands, shared types, and compatibility guidance.
+    - Update last_updated when this document changes materially.
+---
+
+# gRPC contracts
+
+`@food/contracts` is the public interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually.
+
+## Contract files
+
+| File            | Package      | Service                                          |
+| --------------- | ------------ | ------------------------------------------------ |
+| `auth.proto`    | `auth.v1`    | Registration, tokens, sessions, and user updates |
+| `catalog.proto` | `catalog.v1` | Categories, menu items, and menu reads           |
+| `order.proto`   | `order.v1`   | Order creation and response snapshots            |
+
+The package also owns hand-written shared access-token validation and user-role definitions.
+
+## Generate and build
+
+After changing a protobuf file:
+
+```bash
+pnpm contracts:generate
+pnpm contracts:build
+```
+
+`contracts:build` regenerates code before compiling it. Generated output uses NestJS helpers, gRPC metadata parameters, ESM `.js` import suffixes, and `ts-proto` field mappings.
+
+## Imports
+
+Applications must use declared package exports:
+
+```ts
+import { AUTH_SERVICE_NAME, type CheckResponse } from '@food/contracts/auth'
+import { UserRole } from '@food/contracts/roles'
+```
+
+Do not import from `@food/contracts/src` or `src/generated`. Those implementation paths are intentionally hidden.
+
+Available exports include the package root, `access-token`, `auth`, `catalog`, `order`, `roles`, and the three raw `.proto` files.
+
+## Compatibility rules
+
+- Never reuse a protobuf field number for a different meaning.
+- Add new fields with new numbers and prefer optional fields where absence is meaningful.
+- Do not renumber existing fields.
+- Coordinate breaking RPC or message changes across every producer and consumer.
+- Preserve monetary values as decimal strings.
+- Regenerate, build, and test all consumers after contract changes.
+- Update affected service documentation and this page.
+
+The contracts package provides transport shapes, not domain persistence models. Services should map their database records into contract responses explicitly.

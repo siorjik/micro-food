@@ -1,0 +1,101 @@
+---
+title: Configuration
+last_updated: 2026-08-18
+doc_sync:
+  triggers:
+    - apps/**/src/**
+    - apps/*/package.json
+    - .env.example
+    - compose.yaml
+  instructions:
+    - Recheck environment names, required values, defaults, service scope, and security notes.
+    - Update last_updated when this document changes materially.
+---
+
+# Configuration
+
+Application `.env` files are service-specific and excluded from Git. The root `.env.example` configures Docker Compose only.
+
+## API Gateway
+
+```dotenv
+PORT=8080
+AUTH_GRPC_URL=localhost:5051
+CATALOG_GRPC_URL=localhost:5052
+ORDER_GRPC_URL=localhost:5053
+REDIS_URL=redis://localhost:6379
+THROTTLE_TTL_MS=60000
+THROTTLE_LIMIT=100
+THROTTLE_BLOCK_DURATION_MS=60000
+COOKIE_DOMAIN=
+JWT_ACCESS_PUBLIC=<base64-public-key>
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
+```
+
+## Auth Service
+
+```dotenv
+AUTH_GRPC_URL=0.0.0.0:5051
+DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
+JWT_ACCESS_PRIVATE=<base64-private-key>
+JWT_ACCESS_PUBLIC=<base64-public-key>
+ACCESS_TOKEN_TTL_SECONDS=900
+REFRESH_TOKEN_TTL_SECONDS=2592000
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
+```
+
+## Catalog Service
+
+```dotenv
+CATALOG_GRPC_URL=0.0.0.0:5052
+DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
+JWT_ACCESS_PUBLIC=<base64-public-key>
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
+```
+
+## Order Service
+
+```dotenv
+ORDER_GRPC_URL=0.0.0.0:5053
+CATALOG_GRPC_URL=localhost:5052
+DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
+JWT_ACCESS_PUBLIC=<base64-public-key>
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
+```
+
+## Variable reference
+
+| Variable                     | Service scope                                | Required | Default                                            |
+| ---------------------------- | -------------------------------------------- | -------- | -------------------------------------------------- |
+| `PORT`                       | Gateway                                      | No       | `8080`                                             |
+| `AUTH_GRPC_URL`              | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
+| `CATALOG_GRPC_URL`           | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
+| `ORDER_GRPC_URL`             | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
+| `DATABASE_URL`               | Auth, Catalog, Order                         | Yes      | —                                                  |
+| `REDIS_URL`                  | Gateway                                      | Yes      | —                                                  |
+| `JWT_ACCESS_PRIVATE`         | Auth only                                    | Yes      | —                                                  |
+| `JWT_ACCESS_PUBLIC`          | All applications                             | Yes      | —                                                  |
+| `ACCESS_TOKEN_TTL_SECONDS`   | Auth                                         | Yes      | —                                                  |
+| `REFRESH_TOKEN_TTL_SECONDS`  | Auth                                         | Yes      | —                                                  |
+| `JWT_ISSUER`                 | All applications                             | No       | `micro-food-auth`                                  |
+| `JWT_AUDIENCE`               | All applications                             | No       | `micro-food-api`                                   |
+| `COOKIE_DOMAIN`              | Gateway                                      | No       | Host-only cookie                                   |
+| `THROTTLE_TTL_MS`            | Gateway                                      | No       | `60000`                                            |
+| `THROTTLE_LIMIT`             | Gateway                                      | No       | `100`                                              |
+| `THROTTLE_BLOCK_DURATION_MS` | Gateway                                      | No       | `60000`                                            |
+
+## JWT key requirements
+
+Use a matching P-256 key pair encoded as base64 PEM values. The private key belongs only in Auth Service. Gateway, Auth, Catalog, and Order use the public key for access-token verification.
+
+Issuer and audience must match across all applications. TTL variables and throttling values must be positive integers or startup/token issuance will fail.
+
+## Hostnames
+
+Use `localhost` addresses when applications run directly on the development machine. Containerized applications must use Compose network service names such as `postgres` or `redis` instead.
+
+`COOKIE_DOMAIN` accepts a hostname only, such as `api.example.com` or `.example.com`. It must not contain a protocol, port, path, or whitespace. Leave it empty for localhost.

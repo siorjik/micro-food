@@ -1,0 +1,120 @@
+---
+title: Getting Started
+last_updated: 2026-08-18
+doc_sync:
+  triggers:
+    - package.json
+    - pnpm-lock.yaml
+    - pnpm-workspace.yaml
+    - compose.yaml
+    - .env.example
+    - apps/*/package.json
+    - apps/*/drizzle/**
+  instructions:
+    - Recheck prerequisites, installation, environment setup, migrations, seed, startup, and verification commands.
+    - Update last_updated when this document changes materially.
+---
+
+# Getting started
+
+## Prerequisites
+
+- Node.js 24 or newer
+- pnpm 11.20.0 through Corepack
+- Docker with Docker Compose
+
+## Install dependencies
+
+```bash
+corepack enable
+pnpm install
+```
+
+## Start local infrastructure
+
+```bash
+pnpm infra:up
+```
+
+This starts PostgreSQL, Redis, and RabbitMQ and waits for their health checks. See [Infrastructure](infrastructure.md) for addresses and overrides.
+
+## Configure applications
+
+Create an ignored `.env` file in each application directory:
+
+- `apps/api-gateway/.env`
+- `apps/auth-service/.env`
+- `apps/catalog-service/.env`
+- `apps/order-service/.env`
+
+Use the tables and examples in [Configuration](configuration.md). All services must share matching JWT issuer, audience, and public key settings. Only Auth Service receives the private key.
+
+## Apply migrations
+
+```bash
+pnpm --filter @food/auth-service db:migrate
+pnpm --filter @food/catalog-service db:migrate
+pnpm --filter @food/order-service db:migrate
+```
+
+Optionally seed starter catalog data:
+
+```bash
+pnpm --filter @food/catalog-service db:seed
+```
+
+## Start applications
+
+Start all runnable workspaces in watch mode:
+
+```bash
+pnpm dev
+```
+
+Or start them separately:
+
+```bash
+pnpm dev:gateway
+pnpm dev:auth
+pnpm dev:catalog
+pnpm dev:order
+```
+
+## Verify the stack
+
+```bash
+curl http://localhost:8080/api/v1/auth/check
+```
+
+Expected response:
+
+```json
+{
+  "service": "auth-service",
+  "status": "ok"
+}
+```
+
+Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/docs).
+
+## Common commands
+
+| Command                   | Purpose                                                                 |
+| ------------------------- | ----------------------------------------------------------------------- |
+| `pnpm dev`                | Run all applications in watch mode                                      |
+| `pnpm build`              | Build every workspace                                                   |
+| `pnpm test`               | Run declared workspace unit tests; currently fails where no tests exist |
+| `pnpm test:e2e`           | Run the multi-service E2E suite                                         |
+| `pnpm docs:check`         | Validate documentation and report triggered review targets              |
+| `pnpm lint`               | Run workspace linters; current scripts apply fixes                      |
+| `pnpm format`             | Format the repository                                                   |
+| `pnpm format:check`       | Check formatting without edits                                          |
+| `pnpm contracts:generate` | Regenerate protobuf TypeScript output                                   |
+| `pnpm infra:down`         | Stop local infrastructure without deleting volumes                      |
+
+For a production-style local process start:
+
+```bash
+pnpm build
+pnpm start:prod
+```
