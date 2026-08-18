@@ -1,5 +1,4 @@
 export const PAYMENT_SUCCEEDED_ROUTING_KEY = 'payment.succeeded.v1'
-export const ORDER_PAYMENT_SUCCEEDED_QUEUE = 'order.payment-succeeded.v1'
 
 export interface PaymentSucceededEvent {
   eventId: string

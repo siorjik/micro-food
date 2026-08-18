@@ -102,7 +102,7 @@ Micro Food is a pnpm monorepo using NestJS applications and shared packages.
 - `apps/order-service` owns checkout calculations, order persistence, and the PostgreSQL `orders` schema.
 - `apps/payment-service` owns Stripe integration and must not expose provider secrets or accept client-supplied authoritative totals.
 - `packages/contracts` owns protobuf contracts, generated gRPC types, access-token validation, and shared roles.
-- `packages/messaging` owns generic RabbitMQ connection infrastructure and shared event shapes.
+- `packages/messaging` owns generic RabbitMQ connection, publishing, consumption/retry infrastructure, and shared event shapes.
 - `packages/redis` owns generic NestJS Redis connection infrastructure, not feature behavior.
 
 Services may share one PostgreSQL database, but they must not query or import another service's schema. Cross-service data must travel through an explicit contract. Do not introduce cross-schema foreign keys.
@@ -182,6 +182,7 @@ pnpm --filter @food/order-service db:migrate
 - Redis is required for Gateway startup; there is no in-memory throttling fallback.
 - Order requests PaymentIntent creation synchronously over gRPC using the authoritative stored order total.
 - Payment publishes verified `payment.succeeded.v1` events; Order consumes them idempotently and changes matching pending orders to paid.
+- Producers own event publication; consumers own their queue names, bindings, retry policy, and domain handling.
 - Preserve the stable Stripe idempotency key, RabbitMQ publisher confirms, bounded consumer retries, and the order payment dead-letter queue.
 
 ## Testing and verification

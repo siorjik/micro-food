@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config'
 import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
 import type { HandleStripeWebhookResponse } from '@food/contracts/payment'
-import { RabbitMqService } from '@food/messaging'
+import { PaymentEventPublisher } from './payment-event.publisher'
 import { STRIPE_CLIENT, type StripeClient } from './stripe.provider'
 
 @Injectable()
@@ -13,7 +13,7 @@ export class StripeWebhookService {
 
   constructor(
     @Inject(STRIPE_CLIENT) private readonly stripe: StripeClient,
-    private readonly rabbitMq: RabbitMqService,
+    private readonly paymentEvents: PaymentEventPublisher,
     configService: ConfigService
   ) {
     this.webhookSecret = configService.getOrThrow<string>('STRIPE_WEBHOOK_SECRET').trim()
@@ -46,7 +46,7 @@ export class StripeWebhookService {
 
       if (isUuid(orderId)) {
         try {
-          await this.rabbitMq.publishPaymentSucceeded({
+          await this.paymentEvents.publishSucceeded({
             eventId: event.id,
             occurredAt: new Date(event.created * 1_000).toISOString(),
             orderId,

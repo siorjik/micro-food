@@ -113,7 +113,7 @@ payment.succeeded.v1
   -> accept a repeated matching event when the order is already paid
 ```
 
-Order never trusts a client-supplied amount. Monetary values cross gRPC and RabbitMQ boundaries as two-decimal strings and are converted to integer cents inside Payment for Stripe. PaymentIntent creation uses Stripe's stable `order:<id>:payment-intent:v1` idempotency key, so retried requests resolve to the same intent. Consumer failures retry three times after five-second delays before RabbitMQ routes them to `order.payment-succeeded.v1.dead`.
+Order never trusts a client-supplied amount. Monetary values cross gRPC and RabbitMQ boundaries as two-decimal strings and are converted to integer cents inside Payment for Stripe. PaymentIntent creation uses Stripe's stable `order:<id>:payment-intent:v1` idempotency key, so retried requests resolve to the same intent. Order owns the `order.payment-succeeded.v1` queue, its `payment.succeeded.v1` binding, and its three-retry/five-second-delay policy; the shared messaging consumer applies that configuration and routes exhausted messages to `order.payment-succeeded.v1.dead`.
 
 ```bash
 pnpm --filter @food/order-service db:generate <migration-name>

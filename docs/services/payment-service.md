@@ -116,7 +116,7 @@ stripe listen --forward-to localhost:8080/api/v1/payments/stripe/webhook
 
 ## RabbitMQ behavior
 
-Payment publishes `payment.succeeded.v1` to the durable `micro_food.events` topic exchange after webhook verification. Order consumes `order.payment-succeeded.v1`; its failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Currency is deliberately absent from the event.
+Payment's `PaymentEventPublisher` validates and publishes `payment.succeeded.v1` to the durable `micro_food.events` topic exchange after webhook verification. It knows the routing key but does not declare or depend on Order's queue. Order owns `order.payment-succeeded.v1`; its failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Currency is deliberately absent from the event.
 
 ## Source map
 
@@ -128,6 +128,7 @@ apps/payment-service/
 │   ├── main.ts                        # Process entry point
 │   └── payment/
 │       ├── payment.controller.ts      # Internal health, creation, and webhook RPCs
+│       ├── payment-event.publisher.ts # Payment-owned RabbitMQ publisher adapter
 │       ├── payment.module.ts          # Payment composition boundary
 │       ├── stripe.provider.ts         # Stripe SDK configuration
 │       ├── stripe-payment.service.ts  # PaymentIntent adapter

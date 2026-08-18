@@ -27,7 +27,7 @@ Micro Food is a NestJS backend organized as a pnpm monorepo. External clients us
 | `@food/order-service`   | gRPC service     | Checkout, payment initiation, order persistence, paid-state transitions        | PostgreSQL `orders` schema  |
 | `@food/payment-service` | gRPC service     | Stripe client ownership, PaymentIntent creation, webhook verification          | None                        |
 | `@food/contracts`       | Shared library   | Protobuf definitions, generated NestJS types, token/role types                 | None                        |
-| `@food/messaging`       | Shared library   | RabbitMQ connection, payment event shape, retries, and dead-letter topology    | None                        |
+| `@food/messaging`       | Shared library   | Generic RabbitMQ connection, publishing, consumption/retry, and event shapes   | None                        |
 | `@food/redis`           | Shared library   | NestJS Redis connection infrastructure                                         | None                        |
 
 ## Communication map
@@ -84,6 +84,7 @@ Stripe webhooks do not use customer JWT authentication. Gateway preserves the ra
 - Catalog changes between lookup and order persistence are not covered by a distributed transaction.
 - Payment Service remains stateless; Stripe owns PaymentIntent state and Order owns the order state.
 - RabbitMQ carries `payment.succeeded.v1` from Payment to Order with three delayed retries and a dead-letter queue.
+- Payment owns the event publisher. Order owns its queue name, binding, retry policy, parser selection, and domain handler; the shared package does not hardcode either service's topology.
 - Order updates only a pending order whose stored total matches the verified Stripe payment amount. Repeated success deliveries leave an already-paid matching order unchanged.
 
 ## Synchronous failure behavior

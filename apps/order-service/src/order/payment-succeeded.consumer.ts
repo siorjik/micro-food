@@ -1,18 +1,35 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common'
-import { RabbitMqService, type PaymentSucceededEvent } from '@food/messaging'
+import {
+  PAYMENT_SUCCEEDED_ROUTING_KEY,
+  RabbitMqConsumer,
+  parsePaymentSucceededEvent,
+  type PaymentSucceededEvent
+} from '@food/messaging'
 import { OrderRepository } from '../repositories/order.repository'
+
+const ORDER_PAYMENT_SUCCEEDED_QUEUE = 'order.payment-succeeded.v1'
 
 @Injectable()
 export class PaymentSucceededConsumer implements OnModuleInit {
   private readonly logger = new Logger(PaymentSucceededConsumer.name)
 
   constructor(
-    private readonly rabbitMq: RabbitMqService,
+    private readonly rabbitMq: RabbitMqConsumer,
     private readonly orderRepository: OrderRepository
   ) {}
 
   async onModuleInit(): Promise<void> {
-    await this.rabbitMq.consumePaymentSucceeded((event) => this.markOrderPaid(event))
+    await this.rabbitMq.subscribe(
+      {
+        name: 'payment-succeeded',
+        queue: ORDER_PAYMENT_SUCCEEDED_QUEUE,
+        routingKey: PAYMENT_SUCCEEDED_ROUTING_KEY,
+        parse: parsePaymentSucceededEvent,
+        maxRetries: 3,
+        retryDelayMs: 5_000
+      },
+      (event) => this.markOrderPaid(event)
+    )
   }
 
   private async markOrderPaid(event: PaymentSucceededEvent): Promise<void> {

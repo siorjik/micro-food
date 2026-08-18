@@ -1,5 +1,8 @@
 import { DynamicModule, Module, type Provider } from '@nestjs/common'
-import { RABBITMQ_OPTIONS, RabbitMqService } from './rabbitmq.service.js'
+import { RABBITMQ_OPTIONS } from './rabbitmq.constants.js'
+import { RabbitMqConnection } from './rabbitmq.connection.js'
+import { RabbitMqConsumer } from './rabbitmq.consumer.js'
+import { RabbitMqPublisher } from './rabbitmq.publisher.js'
 
 export interface RabbitMqOptions {
   url: string
@@ -15,8 +18,8 @@ export class RabbitMqModule {
     return {
       module: RabbitMqModule,
       global: true,
-      providers: [optionsProvider, RabbitMqService],
-      exports: [RabbitMqService]
+      providers: [optionsProvider, RabbitMqConnection, RabbitMqPublisher, RabbitMqConsumer],
+      exports: [RabbitMqPublisher, RabbitMqConsumer]
     }
   }
 }

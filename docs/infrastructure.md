@@ -61,6 +61,7 @@ Changing Compose credentials or ports does not update application `.env` files a
 - `@food/redis` manages the Redis client lifecycle and graceful shutdown.
 - Order and Payment use RabbitMQ through `@food/messaging` for `payment.succeeded.v1` delivery.
 - Order retries failed payment-success messages three times, then routes them to `order.payment-succeeded.v1.dead`.
+- `@food/messaging` supplies the generic connection, confirmed publisher, and retrying consumer. Payment owns publication while Order owns the queue, binding, and retry configuration.
 - API Gateway receives Stripe webhook HTTPS requests and forwards them to Payment Service over gRPC for signature verification and event publication.
 - Order calls Payment over gRPC, and Payment uses Stripe as an external HTTPS dependency for PaymentIntent creation.
 
@@ -71,6 +72,7 @@ Feature-specific Redis behavior belongs outside `@food/redis`. The package provi
 - Database services verify connectivity during application startup and fail fast.
 - Redis is required for Gateway startup; throttling has no in-memory fallback.
 - RabbitMQ is required for Order and Payment startup, but no public health endpoint reports it.
+- On a new RabbitMQ broker, start Order Service before accepting payment webhooks so it can declare its durable payment-success queue. Once declared, the queue survives Order restarts and retains events while Order is offline.
 - RabbitMQ lifecycle logs use `🐇` for connection and publication activity, `🔁` for scheduled retries, and `☠️` for dead-lettered messages.
 - No production container or deployment definitions are currently present.
 - Payment Service requires outbound HTTPS access to Stripe when PaymentIntent creation is invoked.
