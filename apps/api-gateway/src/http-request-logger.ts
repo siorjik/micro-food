@@ -8,7 +8,7 @@ export function httpRequestLogger(request: Request, response: Response, next: Ne
 
   response.once('finish', () => {
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1_000_000
-    const message = `${request.method} ${request.path} status=${response.statusCode} duration=${durationMs.toFixed(1)}ms ip=${request.ip}`
+    const message = `${statusEmoji(response.statusCode)} ${request.method} ${request.path} status=${response.statusCode} duration=${durationMs.toFixed(1)}ms ip=${request.ip}`
 
     if (response.statusCode >= 500) {
       logger.error(message)
@@ -20,4 +20,11 @@ export function httpRequestLogger(request: Request, response: Response, next: Ne
   })
 
   next()
+}
+
+function statusEmoji(statusCode: number): string {
+  if (statusCode >= 500) return '🔴'
+  if (statusCode >= 400) return '🟠'
+  if (statusCode >= 300) return '🟡'
+  return '🟢'
 }

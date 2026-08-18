@@ -41,6 +41,8 @@ The Gateway does not own business data or a PostgreSQL schema. Domain rules and 
 - Apply Redis-backed rate limits across Gateway instances.
 - Produce request completion logs and Swagger documentation.
 
+HTTP completion logs show the method, path, status, duration, and client IP. Their leading status marker is `🟢` for 2xx responses, `🟡` for 3xx, `🟠` for 4xx, and `🔴` for 5xx; 4xx and 5xx responses also retain Nest warning and error severity respectively.
+
 The Gateway does not:
 
 - Issue or persist authentication tokens.
