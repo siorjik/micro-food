@@ -27,8 +27,7 @@ HTTP client
         -> Order Service   -> orders PostgreSQL schema
              -> Catalog Service
              -> Payment Service -> Stripe API
-
-Kitchen Service -> kitchen PostgreSQL schema
+        -> Kitchen Service -> kitchen PostgreSQL schema
 
 Stripe webhook -> API Gateway -> Payment Service -> RabbitMQ -> Order Service
 Order Service -> RabbitMQ -> Kitchen Service -> BullMQ/Redis delayed simulation

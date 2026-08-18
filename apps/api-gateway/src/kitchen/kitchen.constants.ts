@@ -1,0 +1,1 @@
+export const KITCHEN_GRPC_CLIENT = Symbol('KITCHEN_GRPC_CLIENT')

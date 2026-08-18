@@ -24,6 +24,7 @@ AUTH_GRPC_URL=localhost:5051
 CATALOG_GRPC_URL=localhost:5052
 ORDER_GRPC_URL=localhost:5053
 PAYMENT_GRPC_URL=localhost:5054
+KITCHEN_GRPC_URL=localhost:5055
 REDIS_URL=redis://localhost:6379
 THROTTLE_TTL_MS=60000
 THROTTLE_LIMIT=100
@@ -90,6 +91,9 @@ RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
 REDIS_URL=redis://localhost:6379
 KITCHEN_QUEUE_DELAY_MS=5000
 KITCHEN_PREPARATION_DELAY_MS=15000
+JWT_ACCESS_PUBLIC=<base64-public-key>
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
 ```
 
 ## Variable reference
@@ -101,18 +105,18 @@ KITCHEN_PREPARATION_DELAY_MS=15000
 | `CATALOG_GRPC_URL`             | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
 | `ORDER_GRPC_URL`               | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
 | `PAYMENT_GRPC_URL`             | Gateway and Order clients / Payment listener | No       | Context-specific `localhost:5054` / `0.0.0.0:5054` |
-| `KITCHEN_GRPC_URL`             | Kitchen listener                             | No       | `0.0.0.0:5055`                                     |
+| `KITCHEN_GRPC_URL`             | Gateway client / Kitchen listener            | No       | Context-specific `localhost:5055` / `0.0.0.0:5055` |
 | `DATABASE_URL`                 | Auth, Catalog, Order, Kitchen                | Yes      | —                                                  |
 | `RABBITMQ_URL`                 | Order, Payment, Kitchen                      | No       | `amqp://micro_food:micro_food@localhost:5672`      |
 | `REDIS_URL`                    | Gateway and Kitchen                          | Context  | Gateway: —; Kitchen: `redis://localhost:6379`      |
 | `KITCHEN_QUEUE_DELAY_MS`       | Kitchen                                      | No       | `5000`                                             |
 | `KITCHEN_PREPARATION_DELAY_MS` | Kitchen                                      | No       | `15000`                                            |
 | `JWT_ACCESS_PRIVATE`           | Auth only                                    | Yes      | —                                                  |
-| `JWT_ACCESS_PUBLIC`            | Gateway, Auth, Catalog, Order                | Yes      | —                                                  |
+| `JWT_ACCESS_PUBLIC`            | Gateway, Auth, Catalog, Order, Kitchen       | Yes      | —                                                  |
 | `ACCESS_TOKEN_TTL_SECONDS`     | Auth                                         | Yes      | —                                                  |
 | `REFRESH_TOKEN_TTL_SECONDS`    | Auth                                         | Yes      | —                                                  |
-| `JWT_ISSUER`                   | Gateway, Auth, Catalog, Order                | No       | `micro-food-auth`                                  |
-| `JWT_AUDIENCE`                 | Gateway, Auth, Catalog, Order                | No       | `micro-food-api`                                   |
+| `JWT_ISSUER`                   | Gateway, Auth, Catalog, Order, Kitchen       | No       | `micro-food-auth`                                  |
+| `JWT_AUDIENCE`                 | Gateway, Auth, Catalog, Order, Kitchen       | No       | `micro-food-api`                                   |
 | `COOKIE_DOMAIN`                | Gateway                                      | No       | Host-only cookie                                   |
 | `THROTTLE_TTL_MS`              | Gateway                                      | No       | `60000`                                            |
 | `THROTTLE_LIMIT`               | Gateway                                      | No       | `100`                                              |
@@ -123,7 +127,7 @@ KITCHEN_PREPARATION_DELAY_MS=15000
 
 ## JWT key requirements
 
-Use a matching P-256 key pair encoded as base64 PEM values. The private key belongs only in Auth Service. Gateway, Auth, Catalog, and Order use the public key for access-token verification.
+Use a matching P-256 key pair encoded as base64 PEM values. The private key belongs only in Auth Service. Gateway, Auth, Catalog, Order, and Kitchen use the public key for access-token verification.
 
 Issuer and audience must match across all applications. TTL variables, throttling values, and Kitchen delay values must be positive integers or startup/token issuance will fail.
 

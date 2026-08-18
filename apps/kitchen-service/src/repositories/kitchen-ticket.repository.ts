@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 import { DATABASE_CONNECTION, type Database } from '../db'
 import { KitchenTicketStatus, kitchenTickets, type KitchenTicket } from '../db/schema'
 
@@ -69,7 +69,11 @@ export class KitchenTicketRepository {
     return updated !== undefined
   }
 
-  private async findById(ticketId: string): Promise<KitchenTicket | undefined> {
+  findAll(): Promise<KitchenTicket[]> {
+    return this.db.select().from(kitchenTickets).orderBy(desc(kitchenTickets.createdAt), desc(kitchenTickets.id))
+  }
+
+  async findById(ticketId: string): Promise<KitchenTicket | undefined> {
     const [ticket] = await this.db.select().from(kitchenTickets).where(eq(kitchenTickets.id, ticketId)).limit(1)
     return ticket
   }

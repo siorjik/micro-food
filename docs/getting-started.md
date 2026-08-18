@@ -50,7 +50,7 @@ Create an ignored `.env` file in each application directory:
 - `apps/payment-service/.env`
 - `apps/kitchen-service/.env`
 
-Use the tables and examples in [Configuration](configuration.md). Gateway, Auth, Catalog, and Order must share matching JWT issuer, audience, and public key settings. Only Auth Service receives the private key; Payment and Kitchen receive no JWT keys.
+Use the tables and examples in [Configuration](configuration.md). Gateway, Auth, Catalog, Order, and Kitchen must share matching JWT issuer, audience, and public key settings. Only Auth Service receives the private key; Payment receives no JWT keys.
 
 ## Apply migrations
 

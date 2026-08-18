@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common'
-import { ConfigModule } from '@nestjs/config'
+import { ConfigModule, ConfigService } from '@nestjs/config'
+import { JwtModule } from '@nestjs/jwt'
 import { RabbitMqModule } from '@food/messaging'
 import { KitchenModule } from './kitchen/kitchen.module'
 
@@ -10,6 +11,18 @@ import { KitchenModule } from './kitchen/kitchen.module'
       url: process.env.RABBITMQ_URL ?? 'amqp://micro_food:micro_food@localhost:5672',
       serviceName: 'kitchen-service',
       enabled: process.env.NODE_ENV !== 'test'
+    }),
+    JwtModule.registerAsync({
+      global: true,
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        publicKey: Buffer.from(configService.getOrThrow<string>('JWT_ACCESS_PUBLIC'), 'base64'),
+        verifyOptions: {
+          algorithms: ['ES256'],
+          issuer: configService.get<string>('JWT_ISSUER', 'micro-food-auth'),
+          audience: configService.get<string>('JWT_AUDIENCE', 'micro-food-api')
+        }
+      })
     }),
     KitchenModule
   ]

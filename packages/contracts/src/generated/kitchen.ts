@@ -19,19 +19,54 @@ export interface CheckResponse {
   status: string;
 }
 
+export interface GetAllKitchenTicketsRequest {
+}
+
+export interface GetAllKitchenTicketsResponse {
+  tickets: KitchenTicket[];
+}
+
+export interface GetKitchenTicketByIdRequest {
+  id: string;
+}
+
+export interface KitchenTicket {
+  id: string;
+  orderId: string;
+  status: string;
+  createdAt: string;
+  updatedAt: string;
+  startedAt?: string | undefined;
+  readyAt?: string | undefined;
+}
+
 export const KITCHEN_V1_PACKAGE_NAME = "kitchen.v1";
 
 export interface KitchenServiceClient {
   check(request: CheckRequest, metadata?: Metadata): Observable<CheckResponse>;
+
+  getAll(request: GetAllKitchenTicketsRequest, metadata?: Metadata): Observable<GetAllKitchenTicketsResponse>;
+
+  getById(request: GetKitchenTicketByIdRequest, metadata?: Metadata): Observable<KitchenTicket>;
 }
 
 export interface KitchenServiceController {
   check(request: CheckRequest, metadata?: Metadata): Promise<CheckResponse> | Observable<CheckResponse> | CheckResponse;
+
+  getAll(
+    request: GetAllKitchenTicketsRequest,
+    metadata?: Metadata,
+  ): Promise<GetAllKitchenTicketsResponse> | Observable<GetAllKitchenTicketsResponse> | GetAllKitchenTicketsResponse;
+
+  getById(
+    request: GetKitchenTicketByIdRequest,
+    metadata?: Metadata,
+  ): Promise<KitchenTicket> | Observable<KitchenTicket> | KitchenTicket;
 }
 
 export function KitchenServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["check"];
+    const grpcMethods: string[] = ["check", "getAll", "getById"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("KitchenService", method)(constructor.prototype[method], method, descriptor);

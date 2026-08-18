@@ -4,6 +4,8 @@ package kitchen.v1;
 
 service KitchenService {
   rpc Check (CheckRequest) returns (CheckResponse);
+  rpc GetAll (GetAllKitchenTicketsRequest) returns (GetAllKitchenTicketsResponse);
+  rpc GetById (GetKitchenTicketByIdRequest) returns (KitchenTicket);
 }
 
 message CheckRequest {}
@@ -11,4 +13,24 @@ message CheckRequest {}
 message CheckResponse {
   string service = 1;
   string status = 2;
+}
+
+message GetAllKitchenTicketsRequest {}
+
+message GetAllKitchenTicketsResponse {
+  repeated KitchenTicket tickets = 1;
+}
+
+message GetKitchenTicketByIdRequest {
+  string id = 1;
+}
+
+message KitchenTicket {
+  string id = 1;
+  string order_id = 2;
+  string status = 3;
+  string created_at = 4;
+  string updated_at = 5;
+  optional string started_at = 6;
+  optional string ready_at = 7;
 }

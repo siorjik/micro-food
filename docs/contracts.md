@@ -24,7 +24,7 @@ doc_sync:
 | --------------- | ------------ | ------------------------------------------------- |
 | `auth.proto`    | `auth.v1`    | Registration, tokens, sessions, and user updates  |
 | `catalog.proto` | `catalog.v1` | Categories, menu items, and menu reads            |
-| `kitchen.proto` | `kitchen.v1` | Kitchen Service health check                      |
+| `kitchen.proto` | `kitchen.v1` | Kitchen health and ticket reads                   |
 | `order.proto`   | `order.v1`   | Order creation, payment initiation, and snapshots |
 | `payment.proto` | `payment.v1` | PaymentIntent creation and webhook verification   |
 
@@ -53,6 +53,8 @@ import { UserRole } from '@food/contracts/roles'
 Do not import from `@food/contracts/src` or `src/generated`. Those implementation paths are intentionally hidden.
 
 Available exports include the package root, `access-token`, `auth`, `catalog`, `kitchen`, `order`, `payment`, `roles`, and the five raw `.proto` files.
+
+The Kitchen export also provides the shared `KitchenTicketStatus` union and `KITCHEN_TICKET_STATUSES` values used to describe the public `queued`, `preparing`, `ready`, and `failed` states without importing Kitchen's Drizzle schema.
 
 ## Compatibility rules
 

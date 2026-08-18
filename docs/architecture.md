@@ -54,7 +54,7 @@ API Gateway -----> Auth Service
 
 API Gateway -----> Redis (rate limits)
 
-Kitchen Service -----> kitchen schema
+API Gateway -----> Kitchen Service -----> kitchen schema
        |
        +-----------> BullMQ / Redis (simulated preparation delays)
 
@@ -69,7 +69,7 @@ All services currently share one PostgreSQL database server and database, but sc
 
 Payment Service owns the Stripe SDK, API secret key, and webhook signing secret. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature before Gateway acknowledges the delivery.
 
-Kitchen Service owns persisted kitchen tickets in its exclusive `kitchen` schema and exposes `kitchen.v1.KitchenService.Check`. It consumes `order.paid.v1`, creates one queued ticket per order, and uses delayed BullMQ jobs to simulate preparation. It has no Gateway route and does not query Order data directly.
+Kitchen Service owns persisted kitchen tickets in its exclusive `kitchen` schema. It exposes an internal health check plus authenticated `GetAll` and `GetById` reads; Gateway maps those reads to role-protected HTTP routes for `admin` and `kitchen` users. It consumes `order.paid.v1`, creates one queued ticket per order, and uses delayed BullMQ jobs to simulate preparation. It does not query Order data directly.
 
 For payment initiation, Gateway sends the authenticated order ID to Order Service. Order verifies ownership and pending status, reads its authoritative stored total, and calls Payment Service synchronously over gRPC. Payment applies its configured Stripe currency, creates or retrieves the PaymentIntent with the stable `order:<id>:payment-intent:v1` Stripe idempotency key, and returns the `client_secret` through Order and Gateway to the client.
 
@@ -77,7 +77,7 @@ After the client confirms payment, Stripe sends a webhook through Gateway. Payme
 
 ## Security boundaries
 
-API Gateway validates access tokens and roles for HTTP requests. Auth, Catalog, and Order services validate protected gRPC requests again. This defense-in-depth boundary matters because internal services may eventually be reached by callers other than the Gateway.
+API Gateway validates access tokens and roles for HTTP requests. Auth, Catalog, Order, and Kitchen services validate protected gRPC requests again. This defense-in-depth boundary matters because internal services may eventually be reached by callers other than the Gateway.
 
 Auth Service alone receives the JWT private key. Other services receive only the matching public key. Bearer tokens are forwarded through gRPC metadata where downstream identity is required.
 

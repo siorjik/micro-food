@@ -10,6 +10,7 @@ doc_sync:
     - apps/api-gateway/package.json
     - packages/contracts/proto/auth.proto
     - packages/contracts/proto/catalog.proto
+    - packages/contracts/proto/kitchen.proto
     - packages/contracts/proto/order.proto
     - packages/contracts/proto/payment.proto
     - packages/contracts/src/access-token.ts
@@ -58,6 +59,7 @@ The Gateway does not:
 | Catalog Service   | `localhost:5052`       | Categories, menu items, and menu reads                                    |
 | Order Service     | `localhost:5053`       | Order creation and payment initiation                                     |
 | Payment Service   | `localhost:5054`       | Stripe webhook signature verification                                     |
+| Kitchen Service   | `localhost:5055`       | Role-protected kitchen-ticket reads                                       |
 | Redis             | No application default | Shared throttling counters and blocks                                     |
 | `@food/contracts` | Workspace package      | Protobuf files, generated gRPC types, roles, and token payload validation |
 | `@food/redis`     | Workspace package      | Redis connection and lifecycle management                                 |
@@ -130,6 +132,17 @@ Each requested order item requires a menu-item UUID and an integer quantity from
 
 Payment initiation accepts only the order UUID. Order Service independently verifies the bearer token, ownership, pending status, and authoritative stored total before it asks Payment Service to create the PaymentIntent. The response contains `paymentIntentId`, `clientSecret`, and the current Stripe status; the client secret must only be used by the authenticated client to confirm that payment through Stripe.js.
 
+### Kitchen
+
+Every kitchen route requires a bearer token with the `admin` or `kitchen` role. Kitchen Service independently verifies the forwarded token and role before reading its database.
+
+| Method | Route                         | Description                                        |
+| ------ | ----------------------------- | -------------------------------------------------- |
+| `GET`  | `/api/v1/kitchen/tickets`     | Returns all tickets, newest first                  |
+| `GET`  | `/api/v1/kitchen/tickets/:id` | Returns one ticket by UUID or `404` when not found |
+
+Ticket responses contain `id`, `orderId`, `status`, `createdAt`, `updatedAt`, and optional `startedAt` and `readyAt` timestamps. Status is one of `queued`, `preparing`, `ready`, or `failed`.
+
 ### Provider callbacks
 
 | Method | Route                             | Authentication               | Description                                      |
@@ -162,7 +175,7 @@ The Passport JWT strategy reads a bearer token from the `Authorization` header a
 - Audience, defaulting to `micro-food-api`.
 - The shared access-token payload shape.
 
-A valid payload becomes an authenticated request identity containing `id`, `email`, and `role`. Catalog write routes additionally use `RolesGuard` and accept only `admin` and `kitchen` roles.
+A valid payload becomes an authenticated request identity containing `id`, `email`, and `role`. Catalog write routes and Kitchen read routes additionally use `RolesGuard` and accept only `admin` and `kitchen` roles.
 
 ## Refresh cookie
 
@@ -213,7 +226,7 @@ The Gateway translates recognized downstream status codes into HTTP exceptions.
 | `UNAVAILABLE`         | `503 Service Unavailable`                                           |
 | Other failures        | `500 Internal Server Error` with a generic service-specific message |
 
-This mapping is implemented separately in the Auth, Catalog, Order, and Payment Gateway clients. For Stripe webhooks, Payment `INVALID_ARGUMENT` becomes a generic signature `400`, and Payment `UNAVAILABLE` becomes `503`. When a protobuf service adds a new error status, update both the relevant mapping and this table.
+This mapping is implemented separately in the Auth, Catalog, Order, Payment, and Kitchen Gateway clients. For Stripe webhooks, Payment `INVALID_ARGUMENT` becomes a generic signature `400`, and Payment `UNAVAILABLE` becomes `503`. When a protobuf service adds a new error status, update both the relevant mapping and this table.
 
 ## Configuration
 
@@ -226,6 +239,7 @@ Create `apps/api-gateway/.env` for local development.
 | `CATALOG_GRPC_URL`           | No       | `localhost:5052`  | Catalog Service gRPC address                            |
 | `ORDER_GRPC_URL`             | No       | `localhost:5053`  | Order Service gRPC address                              |
 | `PAYMENT_GRPC_URL`           | No       | `localhost:5054`  | Payment Service gRPC address                            |
+| `KITCHEN_GRPC_URL`           | No       | `localhost:5055`  | Kitchen Service gRPC address                            |
 | `REDIS_URL`                  | Yes      | —                 | Redis connection URL                                    |
 | `JWT_ACCESS_PUBLIC`          | Yes      | —                 | Base64-encoded P-256 public key                         |
 | `JWT_ISSUER`                 | No       | `micro-food-auth` | Expected access-token issuer                            |
@@ -279,6 +293,7 @@ apps/api-gateway/
 │   ├── http-request-logger.ts     # Request completion logging
 │   ├── auth/                      # Auth routes, JWT, roles, cookies, and Auth gRPC client
 │   ├── catalog/                   # Catalog routes and Catalog gRPC client
+│   ├── kitchen/                   # Kitchen-ticket routes and Kitchen gRPC client
 │   ├── order/                     # Order routes and Order gRPC client
 │   ├── payment/                   # Stripe webhook ingress and Payment gRPC client
 │   └── throttling/                # Global Redis-backed throttling

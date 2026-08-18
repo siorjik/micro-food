@@ -21,18 +21,19 @@ doc_sync:
 
 # Kitchen Service
 
-Kitchen Service owns persisted kitchen tickets and is the internal boundary for food-preparation workflows. It consumes paid-order events and uses BullMQ delayed jobs to simulate preparation. Its current gRPC surface remains limited to a health RPC.
+Kitchen Service owns persisted kitchen tickets and is the internal boundary for food-preparation workflows. It consumes paid-order events, uses BullMQ delayed jobs to simulate preparation, and serves authenticated ticket reads to API Gateway over gRPC.
 
 ## Current responsibilities
 
 - Listen for internal gRPC traffic as `kitchen.v1.KitchenService`.
 - Expose `Check` and identify itself as `kitchen-service` with status `ok`.
+- Expose role-protected `GetAll` and `GetById` ticket reads.
 - Own the PostgreSQL `kitchen` schema and `kitchen_tickets` table.
 - Define the `queued`, `preparing`, `ready`, and `failed` preparation statuses.
 - Consume `order.paid.v1` from RabbitMQ and create one queued ticket per order.
 - Simulate the queued and preparation intervals with delayed BullMQ jobs.
 
-Kitchen Service currently owns no public HTTP route or client authentication flow. It does not read Order or Catalog data directly. RabbitMQ carries the explicit paid-order contract; Redis carries only Kitchen-local simulation jobs.
+Kitchen Service does not expose HTTP directly. API Gateway exposes its ticket reads at `/api/v1/kitchen/tickets` and forwards the bearer token over gRPC. Both Gateway and Kitchen require the `admin` or `kitchen` role. Kitchen does not read Order or Catalog data directly. RabbitMQ carries the explicit paid-order contract; Redis carries only Kitchen-local simulation jobs.
 
 ## Persistence
 
@@ -86,11 +87,15 @@ Lifecycle logs use safe identifiers and timing values without logging Redis cred
 
 ## Contract
 
-The source contract is `packages/contracts/proto/kitchen.proto`. The current API contains one method:
+The source contract is `packages/contracts/proto/kitchen.proto`.
 
-| RPC     | Request        | Response                             |
-| ------- | -------------- | ------------------------------------ |
-| `Check` | `CheckRequest` | `service` and `status` string fields |
+| RPC       | Request                       | Response                                      | Authentication       |
+| --------- | ----------------------------- | --------------------------------------------- | -------------------- |
+| `Check`   | `CheckRequest`                | `service` and `status` string fields          | None                 |
+| `GetAll`  | `GetAllKitchenTicketsRequest` | `GetAllKitchenTicketsResponse` with `tickets` | `admin` or `kitchen` |
+| `GetById` | `GetKitchenTicketByIdRequest` | One `KitchenTicket`; `NOT_FOUND` when absent  | `admin` or `kitchen` |
+
+`GetAll` returns tickets newest first. A ticket contains its ticket and order UUIDs, typed status, creation and update timestamps, plus optional start and ready timestamps. `GetById` rejects malformed UUIDs with `INVALID_ARGUMENT`.
 
 Generated NestJS types are exported from `@food/contracts/kitchen`; generated files must not be edited manually.
 
@@ -105,9 +110,12 @@ RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
 REDIS_URL=redis://localhost:6379
 KITCHEN_QUEUE_DELAY_MS=5000
 KITCHEN_PREPARATION_DELAY_MS=15000
+JWT_ACCESS_PUBLIC=<base64-public-key>
+JWT_ISSUER=micro-food-auth
+JWT_AUDIENCE=micro-food-api
 ```
 
-`KITCHEN_GRPC_URL` is optional and defaults to `0.0.0.0:5055`. `DATABASE_URL` is required; startup verifies PostgreSQL connectivity and fails when it is absent or unreachable. RabbitMQ and Redis default to their local Compose URLs. Both delay variables are optional positive integers in milliseconds and default to five and fifteen seconds respectively.
+`KITCHEN_GRPC_URL` is optional and defaults to `0.0.0.0:5055`. `DATABASE_URL` and the matching base64-encoded `JWT_ACCESS_PUBLIC` key are required. JWT issuer and audience default to `micro-food-auth` and `micro-food-api`. Startup verifies PostgreSQL connectivity and fails when it is absent or unreachable. RabbitMQ and Redis default to their local Compose URLs. Both delay variables are optional positive integers in milliseconds and default to five and fifteen seconds respectively.
 
 ## Run and verify
 
@@ -130,7 +138,7 @@ Its `Check` response is:
 }
 ```
 
-There is no Gateway proxy for this internal check. Kitchen Service currently has no local test command or test files; repository builds compile it, while the multi-service E2E runner does not start it. RabbitMQ and BullMQ are disabled under `NODE_ENV=test` to avoid touching developer queues.
+There is no Gateway proxy for the internal health check. The Gateway proxies only the authenticated ticket reads. Kitchen Service currently has no local test command or test files; repository builds compile it, while the multi-service E2E runner does not start it. RabbitMQ and BullMQ are disabled under `NODE_ENV=test` to avoid touching developer queues.
 
 ## Source map
 
@@ -141,9 +149,11 @@ apps/kitchen-service/
 │   ├── app.module.ts              # Root dependency composition
 │   ├── main.ts                    # Process entry point
 │   ├── db/                        # Drizzle connection and Kitchen schema
-│   ├── repositories/              # Idempotent ticket creation and transitions
+│   ├── repositories/              # Ticket reads, idempotent creation, and transitions
 │   └── kitchen/
-│       ├── kitchen.controller.ts  # Internal health RPC
+│       ├── kitchen.controller.ts  # Health and authenticated ticket-read RPCs
+│       ├── kitchen.service.ts     # Contract mapping and read behavior
+│       ├── grpc-*.ts              # Access-token and role enforcement
 │       ├── kitchen-simulation.queue.ts # BullMQ scheduling and worker
 │       ├── order-paid.consumer.ts # RabbitMQ paid-order ingestion
 │       └── kitchen.module.ts      # Kitchen composition boundary

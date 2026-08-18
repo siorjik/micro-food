@@ -113,7 +113,7 @@ Add runnable services under `apps/` and shared runtime libraries or contracts un
 ## Authentication and security invariants
 
 - Auth Service is the only application that receives `JWT_ACCESS_PRIVATE`.
-- Gateway, Auth, Catalog, and Order use the matching public key to verify access tokens.
+- Gateway, Auth, Catalog, Order, and Kitchen use the matching public key to verify access tokens.
 - Protected service methods independently validate bearer metadata even when Gateway already validated the HTTP request.
 - Preserve ES256, issuer, audience, expiration, and shared payload-shape validation unless the task explicitly changes the authentication design.
 - Never return refresh tokens in public JSON or store raw refresh tokens in PostgreSQL.
