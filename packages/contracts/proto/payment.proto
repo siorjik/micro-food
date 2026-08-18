@@ -4,6 +4,7 @@ package payment.v1;
 
 service PaymentService {
   rpc Check (CheckRequest) returns (CheckResponse);
+  rpc HandleStripeWebhook (HandleStripeWebhookRequest) returns (HandleStripeWebhookResponse);
 }
 
 message CheckRequest {}
@@ -11,4 +12,13 @@ message CheckRequest {}
 message CheckResponse {
   string service = 1;
   string status = 2;
+}
+
+message HandleStripeWebhookRequest {
+  bytes payload = 1;
+  string signature = 2;
+}
+
+message HandleStripeWebhookResponse {
+  bool received = 1;
 }

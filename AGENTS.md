@@ -96,7 +96,7 @@ When adding or reorganizing code:
 
 Micro Food is a pnpm monorepo using NestJS applications and shared packages.
 
-- `apps/api-gateway` is the only public HTTP entry point.
+- `apps/api-gateway` is the only public HTTP entry point for clients and provider callbacks.
 - `apps/auth-service` owns users, credentials, JWT issuance, refresh sessions, and the PostgreSQL `auth` schema.
 - `apps/catalog-service` owns categories, menu items, availability, and the PostgreSQL `catalog` schema.
 - `apps/order-service` owns checkout calculations, order persistence, and the PostgreSQL `orders` schema.
@@ -122,6 +122,8 @@ Add runnable services under `apps/` and shared runtime libraries or contracts un
 - Keep refresh cookies `HttpOnly`, `SameSite=Strict`, scoped to `/api/v1/auth`, and `Secure` in production.
 - Do not log credentials, JWTs, cookies, authorization metadata, private keys, or database passwords.
 - Stripe secret keys and PaymentIntent client secrets must not be logged or shared outside the flows that require them.
+- Gateway must preserve Stripe webhook bytes and forward them with the signature header; Payment Service alone owns `STRIPE_WEBHOOK_SECRET` and verifies the signature before acknowledgement.
+- Do not log raw Stripe webhook payloads or signature headers. Webhook routes must not trust parsed JSON or client JWTs as provider authentication.
 
 ## gRPC contract rules
 
@@ -219,6 +221,7 @@ When behavior changes, add or update tests at the lowest useful level. A success
 - Keep environment variable documentation synchronized with required values, defaults, consumers, and validation.
 - Use `localhost` for host-run applications and Compose service names for container-to-container connections.
 - `COOKIE_DOMAIN` must remain a hostname without protocol, port, or path.
+- `pnpm dev` runs all applications plus Stripe CLI; `pnpm dev:payments` is the focused Gateway and Payment workflow. Both require running Redis, an authenticated Stripe CLI, and a matching local webhook signing secret. Use `pnpm dev:apps` when Stripe forwarding is intentionally not needed.
 
 ## Interaction and change discipline
 

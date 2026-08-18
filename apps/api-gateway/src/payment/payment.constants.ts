@@ -1,0 +1,1 @@
+export const PAYMENT_GRPC_CLIENT = Symbol('PAYMENT_GRPC_CLIENT')

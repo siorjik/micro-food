@@ -27,7 +27,7 @@ HTTP client
         -> Order Service   -> orders PostgreSQL schema
              -> Catalog Service
 
-Payment Service -> Stripe
+Stripe webhook -> API Gateway -> Payment Service -> Stripe API
 
 API Gateway -> Redis throttling
 ```
@@ -61,7 +61,7 @@ pnpm --filter @food/order-service db:migrate
 pnpm --filter @food/catalog-service db:seed
 ```
 
-Start all applications:
+Start all applications and local Stripe webhook forwarding in one terminal:
 
 ```bash
 pnpm dev
@@ -94,15 +94,17 @@ The [documentation index](docs/README.md) is the canonical guide.
 
 ## Common commands
 
-| Command             | Purpose                              |
-| ------------------- | ------------------------------------ |
-| `pnpm dev`          | Start all applications in watch mode |
-| `pnpm build`        | Build every workspace                |
-| `pnpm test`         | Run declared workspace unit tests    |
-| `pnpm test:e2e`     | Run the multi-service E2E suite      |
-| `pnpm docs:check`   | Validate docs and report triggers    |
-| `pnpm lint`         | Run workspace linters                |
-| `pnpm format:check` | Check repository formatting          |
-| `pnpm infra:down`   | Stop local infrastructure            |
+| Command             | Purpose                                |
+| ------------------- | -------------------------------------- |
+| `pnpm dev`          | Start all applications and Stripe CLI  |
+| `pnpm dev:apps`     | Start applications without Stripe CLI  |
+| `pnpm dev:payments` | Start Gateway, Payment, and Stripe CLI |
+| `pnpm build`        | Build every workspace                  |
+| `pnpm test`         | Run declared workspace unit tests      |
+| `pnpm test:e2e`     | Run the multi-service E2E suite        |
+| `pnpm docs:check`   | Validate docs and report triggers      |
+| `pnpm lint`         | Run workspace linters                  |
+| `pnpm format:check` | Check repository formatting            |
+| `pnpm infra:down`   | Stop local infrastructure              |
 
 New runnable services belong under `apps/`; shared contracts and runtime libraries belong under `packages/`.

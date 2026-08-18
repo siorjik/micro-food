@@ -6,6 +6,7 @@ export const STRIPE_CLIENT = Symbol('STRIPE_CLIENT')
 
 export interface StripeClient {
   paymentIntents: Pick<Stripe['paymentIntents'], 'create'>
+  webhooks: Pick<Stripe['webhooks'], 'constructEvent'>
 }
 
 export const stripeClientProvider: FactoryProvider<StripeClient> = {

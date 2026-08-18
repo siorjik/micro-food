@@ -11,6 +11,7 @@ doc_sync:
     - packages/contracts/proto/auth.proto
     - packages/contracts/proto/catalog.proto
     - packages/contracts/proto/order.proto
+    - packages/contracts/proto/payment.proto
     - packages/contracts/src/access-token.ts
     - packages/contracts/src/roles.ts
     - packages/redis/src/**
@@ -35,6 +36,7 @@ The Gateway does not own business data or a PostgreSQL schema. Domain rules and 
 - Enforce route-level roles before forwarding privileged operations.
 - Manage the refresh token cookie without exposing the token in JSON responses.
 - Forward bearer credentials to protected downstream gRPC methods.
+- Preserve Stripe webhook bytes and forward them with the provider signature to Payment Service.
 - Convert known gRPC failures into appropriate HTTP exceptions.
 - Apply Redis-backed rate limits across Gateway instances.
 - Produce request completion logs and Swagger documentation.
@@ -53,6 +55,7 @@ The Gateway does not:
 | Auth Service      | `localhost:5051`       | Registration, login, refresh sessions, logout, and user updates           |
 | Catalog Service   | `localhost:5052`       | Categories, menu items, and menu reads                                    |
 | Order Service     | `localhost:5053`       | Order creation                                                            |
+| Payment Service   | `localhost:5054`       | Stripe webhook signature verification                                     |
 | Redis             | No application default | Shared throttling counters and blocks                                     |
 | `@food/contracts` | Workspace package      | Protobuf files, generated gRPC types, roles, and token payload validation |
 | `@food/redis`     | Workspace package      | Redis connection and lifecycle management                                 |
@@ -76,6 +79,8 @@ HTTP client
 ```
 
 Protected domain operations are checked twice. The Gateway verifies the access token before accepting the HTTP request, then forwards the original `Authorization` header so the receiving service can verify it independently.
+
+Stripe webhooks use a separate provider flow. Gateway captures the unmodified body, forwards it with the `Stripe-Signature` header, and trusts only Payment Service's verification result. The webhook route does not use a customer JWT and is excluded from Swagger and IP throttling.
 
 ## HTTP API
 
@@ -119,6 +124,14 @@ Every catalog route requires a bearer token.
 | `POST` | `/api/v1/orders` | Bearer token   | Creates an order containing 1–100 requested item entries |
 
 Each requested order item requires a menu-item UUID and an integer quantity from 1 through 100. Prices and customer IDs are not accepted from the client.
+
+### Provider callbacks
+
+| Method | Route                             | Authentication               | Description                                      |
+| ------ | --------------------------------- | ---------------------------- | ------------------------------------------------ |
+| `POST` | `/api/v1/payments/stripe/webhook` | Stripe signature, downstream | Forwards the raw Stripe event to Payment Service |
+
+The route returns `200` only after Payment Service verifies the signature. A missing or invalid payload or signature returns `400`; Payment Service unavailability returns `503` so Stripe can retry. The response is `{ "received": true }` for a verified event.
 
 ## Request validation
 
@@ -195,7 +208,7 @@ The Gateway translates recognized downstream status codes into HTTP exceptions.
 | `UNAVAILABLE`         | `503 Service Unavailable`                                           |
 | Other failures        | `500 Internal Server Error` with a generic service-specific message |
 
-This mapping is implemented separately in the Auth, Catalog, and Order Gateway clients. When a protobuf service adds a new error status, update both the relevant mapping and this table.
+This mapping is implemented separately in the Auth, Catalog, Order, and Payment Gateway clients. For Stripe webhooks, Payment `INVALID_ARGUMENT` becomes a generic signature `400`, and Payment `UNAVAILABLE` becomes `503`. When a protobuf service adds a new error status, update both the relevant mapping and this table.
 
 ## Configuration
 
@@ -207,6 +220,7 @@ Create `apps/api-gateway/.env` for local development.
 | `AUTH_GRPC_URL`              | No       | `localhost:5051`  | Auth Service gRPC address                               |
 | `CATALOG_GRPC_URL`           | No       | `localhost:5052`  | Catalog Service gRPC address                            |
 | `ORDER_GRPC_URL`             | No       | `localhost:5053`  | Order Service gRPC address                              |
+| `PAYMENT_GRPC_URL`           | No       | `localhost:5054`  | Payment Service gRPC address                            |
 | `REDIS_URL`                  | Yes      | —                 | Redis connection URL                                    |
 | `JWT_ACCESS_PUBLIC`          | Yes      | —                 | Base64-encoded P-256 public key                         |
 | `JWT_ISSUER`                 | No       | `micro-food-auth` | Expected access-token issuer                            |
@@ -225,8 +239,12 @@ From the repository root:
 
 ```bash
 pnpm infra:up
+pnpm dev
 pnpm dev:gateway
+pnpm dev:payments
 ```
+
+`dev` runs every application plus Stripe CLI in one terminal; `dev:payments` is the focused Gateway and Payment workflow. Both require Redis and stop the remaining child processes when any one exits. Obtain the CLI signing secret with `pnpm dev:stripe` before the first combined start. Use `pnpm dev:apps` to run every application without Stripe CLI.
 
 Useful commands:
 
@@ -257,6 +275,7 @@ apps/api-gateway/
 │   ├── auth/                      # Auth routes, JWT, roles, cookies, and Auth gRPC client
 │   ├── catalog/                   # Catalog routes and Catalog gRPC client
 │   ├── order/                     # Order routes and Order gRPC client
+│   ├── payment/                   # Stripe webhook ingress and Payment gRPC client
 │   └── throttling/                # Global Redis-backed throttling
 ├── test/                          # Multi-service E2E suites and runner
 └── package.json

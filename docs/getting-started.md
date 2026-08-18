@@ -22,6 +22,7 @@ doc_sync:
 - Node.js 24 or newer
 - pnpm 11.20.0 through Corepack
 - Docker with Docker Compose
+- Stripe CLI, authenticated with `stripe login`, for local webhook forwarding
 
 ## Install dependencies
 
@@ -66,11 +67,13 @@ pnpm --filter @food/catalog-service db:seed
 
 ## Start applications
 
-Start all runnable workspaces in watch mode:
+Start all runnable workspaces and local Stripe webhook forwarding in one terminal:
 
 ```bash
 pnpm dev
 ```
+
+This command requires Stripe CLI to be installed and authenticated. Before its first use, run `pnpm dev:stripe`, copy the printed `whsec_...` value into `apps/payment-service/.env` as `STRIPE_WEBHOOK_SECRET`, and stop that listener. Subsequent full-stack starts need only `pnpm dev`. Use `pnpm dev:apps` when Stripe forwarding is intentionally not needed.
 
 Or start them separately:
 
@@ -81,6 +84,14 @@ pnpm dev:catalog
 pnpm dev:order
 pnpm dev:payment
 ```
+
+For focused payment webhook development, start Gateway, Payment Service, and the Stripe listener together:
+
+```bash
+pnpm dev:payments
+```
+
+Both combined commands require local infrastructure plus Stripe CLI installed and authenticated. If the displayed secret changes later, update the environment file and restart the command.
 
 ## Verify the stack
 
@@ -103,7 +114,9 @@ Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/do
 
 | Command                   | Purpose                                                                 |
 | ------------------------- | ----------------------------------------------------------------------- |
-| `pnpm dev`                | Run all applications in watch mode                                      |
+| `pnpm dev`                | Run all applications and local Stripe webhook forwarding                |
+| `pnpm dev:apps`           | Run all applications without Stripe webhook forwarding                  |
+| `pnpm dev:payments`       | Run Gateway, Payment Service, and local Stripe webhook forwarding       |
 | `pnpm build`              | Build every workspace                                                   |
 | `pnpm test`               | Run declared workspace unit tests; currently fails where no tests exist |
 | `pnpm test:e2e`           | Run the multi-service E2E suite                                         |

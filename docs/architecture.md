@@ -25,7 +25,7 @@ Micro Food is a NestJS backend organized as a pnpm monorepo. External clients us
 | `@food/auth-service`    | gRPC service     | Users, credentials, JWTs, refresh sessions                                     | PostgreSQL `auth` schema    |
 | `@food/catalog-service` | gRPC service     | Categories, menu items, availability                                           | PostgreSQL `catalog` schema |
 | `@food/order-service`   | gRPC service     | Checkout validation, totals, order persistence                                 | PostgreSQL `orders` schema  |
-| `@food/payment-service` | gRPC service     | Stripe client ownership and PaymentIntent creation foundation                  | None                        |
+| `@food/payment-service` | gRPC service     | Stripe client ownership, PaymentIntent creation, webhook verification          | None                        |
 | `@food/contracts`       | Shared library   | Protobuf definitions, generated NestJS types, token/role types                 | None                        |
 | `@food/redis`           | Shared library   | NestJS Redis connection infrastructure                                         | None                        |
 
@@ -52,12 +52,12 @@ API Gateway -----> Auth Service
 
 API Gateway -----> Redis (rate limits)
 
-Payment Service -----> Stripe
+Stripe webhook -----> API Gateway -----> Payment Service -----> Stripe API
 ```
 
 All services currently share one PostgreSQL database server and database, but schema ownership is exclusive. Services must not query another service's schema directly. Order Service obtains catalog data through gRPC and stores checkout snapshots rather than joining Catalog tables.
 
-Payment Service owns the Stripe SDK and secret key. Its current gRPC contract exposes only a health check; no application invokes its PaymentIntent creation method yet. Order-to-payment delivery over RabbitMQ, payment persistence, and Stripe webhook ingestion are explicitly deferred.
+Payment Service owns the Stripe SDK, API secret key, and webhook signing secret. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature before Gateway acknowledges the delivery. No application invokes PaymentIntent creation yet; Order-to-payment delivery over RabbitMQ and payment persistence remain deferred.
 
 ## Security boundaries
 
@@ -66,6 +66,8 @@ API Gateway validates access tokens and roles for HTTP requests. Auth, Catalog, 
 Auth Service alone receives the JWT private key. Other services receive only the matching public key. Bearer tokens are forwarded through gRPC metadata where downstream identity is required.
 
 Refresh tokens are different: Gateway manages their `HttpOnly` cookie, while Auth Service verifies, rotates, hashes, and revokes them.
+
+Stripe webhooks do not use customer JWT authentication. Gateway preserves the raw body but cannot trust it; Payment Service verifies the provider signature with its exclusive endpoint secret. Invalid signatures are rejected before event processing.
 
 ## Data consistency
 
@@ -78,7 +80,7 @@ Refresh tokens are different: Gateway manages their `HttpOnly` cookie, while Aut
 
 ## Synchronous failure behavior
 
-Gateway maps known gRPC errors to HTTP responses. A downstream service outage therefore affects the corresponding endpoint immediately. Order creation also depends on Catalog availability. There are no retries, circuit breakers, queues, or asynchronous fallbacks in the current application layer.
+Gateway maps known gRPC errors to HTTP responses. A downstream service outage therefore affects the corresponding endpoint immediately. Order creation also depends on Catalog availability. Stripe webhook delivery depends synchronously on Payment Service; an outage returns `503` so Stripe can retry. There are no application-level retries, circuit breakers, queues, or asynchronous fallbacks in the current application layer.
 
 ## Extension rules
 

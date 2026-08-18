@@ -24,7 +24,7 @@ doc_sync:
 | `auth.proto`    | `auth.v1`    | Registration, tokens, sessions, and user updates |
 | `catalog.proto` | `catalog.v1` | Categories, menu items, and menu reads           |
 | `order.proto`   | `order.v1`   | Order creation and response snapshots            |
-| `payment.proto` | `payment.v1` | Payment Service health check                     |
+| `payment.proto` | `payment.v1` | Health check and Stripe webhook verification     |
 
 The package also owns hand-written shared access-token validation and user-role definitions.
 

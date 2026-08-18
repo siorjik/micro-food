@@ -7,7 +7,7 @@ import { REFRESH_TOKEN_COOKIE } from './auth/auth.constants'
 import { httpRequestLogger } from './http-request-logger'
 
 export async function createApiGateway(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule)
+  const app = await NestFactory.create(AppModule, { rawBody: true })
 
   app.use(httpRequestLogger)
   app.use(cookieParser())

@@ -23,6 +23,7 @@ PORT=8080
 AUTH_GRPC_URL=localhost:5051
 CATALOG_GRPC_URL=localhost:5052
 ORDER_GRPC_URL=localhost:5053
+PAYMENT_GRPC_URL=localhost:5054
 REDIS_URL=redis://localhost:6379
 THROTTLE_TTL_MS=60000
 THROTTLE_LIMIT=100
@@ -72,6 +73,7 @@ JWT_AUDIENCE=micro-food-api
 ```dotenv
 PAYMENT_GRPC_URL=0.0.0.0:5054
 STRIPE_SECRET_KEY=<stripe-secret-key>
+STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
 ```
 
 ## Variable reference
@@ -82,20 +84,21 @@ STRIPE_SECRET_KEY=<stripe-secret-key>
 | `AUTH_GRPC_URL`              | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
 | `CATALOG_GRPC_URL`           | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
 | `ORDER_GRPC_URL`             | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
-| `PAYMENT_GRPC_URL`           | Payment listener                             | No       | `0.0.0.0:5054`                                     |
+| `PAYMENT_GRPC_URL`           | Gateway client / Payment listener            | No       | Context-specific `localhost:5054` / `0.0.0.0:5054` |
 | `DATABASE_URL`               | Auth, Catalog, Order                         | Yes      | —                                                  |
 | `REDIS_URL`                  | Gateway                                      | Yes      | —                                                  |
 | `JWT_ACCESS_PRIVATE`         | Auth only                                    | Yes      | —                                                  |
-| `JWT_ACCESS_PUBLIC`          | All applications                             | Yes      | —                                                  |
+| `JWT_ACCESS_PUBLIC`          | Gateway, Auth, Catalog, Order                | Yes      | —                                                  |
 | `ACCESS_TOKEN_TTL_SECONDS`   | Auth                                         | Yes      | —                                                  |
 | `REFRESH_TOKEN_TTL_SECONDS`  | Auth                                         | Yes      | —                                                  |
-| `JWT_ISSUER`                 | All applications                             | No       | `micro-food-auth`                                  |
-| `JWT_AUDIENCE`               | All applications                             | No       | `micro-food-api`                                   |
+| `JWT_ISSUER`                 | Gateway, Auth, Catalog, Order                | No       | `micro-food-auth`                                  |
+| `JWT_AUDIENCE`               | Gateway, Auth, Catalog, Order                | No       | `micro-food-api`                                   |
 | `COOKIE_DOMAIN`              | Gateway                                      | No       | Host-only cookie                                   |
 | `THROTTLE_TTL_MS`            | Gateway                                      | No       | `60000`                                            |
 | `THROTTLE_LIMIT`             | Gateway                                      | No       | `100`                                              |
 | `THROTTLE_BLOCK_DURATION_MS` | Gateway                                      | No       | `60000`                                            |
 | `STRIPE_SECRET_KEY`          | Payment                                      | Yes      | —                                                  |
+| `STRIPE_WEBHOOK_SECRET`      | Payment                                      | Yes      | —                                                  |
 
 ## JWT key requirements
 
@@ -109,4 +112,4 @@ Use `localhost` addresses when applications run directly on the development mach
 
 `COOKIE_DOMAIN` accepts a hostname only, such as `api.example.com` or `.example.com`. It must not contain a protocol, port, path, or whitespace. Leave it empty for localhost.
 
-Use a Stripe test-mode secret key during local development. The secret key belongs only in Payment Service and must never be exposed to clients, other services, logs, or committed environment files.
+Use a Stripe test-mode API key and the signing secret for the exact local or Dashboard webhook endpoint during development. Both secrets belong only in Payment Service and must never be exposed to clients, other services, logs, or committed environment files. Stripe CLI and Dashboard endpoints use different signing secrets.

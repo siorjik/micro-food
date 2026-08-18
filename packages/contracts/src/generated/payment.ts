@@ -19,19 +19,38 @@ export interface CheckResponse {
   status: string;
 }
 
+export interface HandleStripeWebhookRequest {
+  payload: Uint8Array;
+  signature: string;
+}
+
+export interface HandleStripeWebhookResponse {
+  received: boolean;
+}
+
 export const PAYMENT_V1_PACKAGE_NAME = "payment.v1";
 
 export interface PaymentServiceClient {
   check(request: CheckRequest, metadata?: Metadata): Observable<CheckResponse>;
+
+  handleStripeWebhook(
+    request: HandleStripeWebhookRequest,
+    metadata?: Metadata,
+  ): Observable<HandleStripeWebhookResponse>;
 }
 
 export interface PaymentServiceController {
   check(request: CheckRequest, metadata?: Metadata): Promise<CheckResponse> | Observable<CheckResponse> | CheckResponse;
+
+  handleStripeWebhook(
+    request: HandleStripeWebhookRequest,
+    metadata?: Metadata,
+  ): Promise<HandleStripeWebhookResponse> | Observable<HandleStripeWebhookResponse> | HandleStripeWebhookResponse;
 }
 
 export function PaymentServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["check"];
+    const grpcMethods: string[] = ["check", "handleStripeWebhook"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("PaymentService", method)(constructor.prototype[method], method, descriptor);

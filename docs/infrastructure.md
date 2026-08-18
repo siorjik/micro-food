@@ -8,6 +8,8 @@ doc_sync:
     - package.json
     - packages/redis/src/**
     - apps/api-gateway/src/throttling/**
+    - apps/api-gateway/src/payment/**
+    - apps/payment-service/src/**
   instructions:
     - Recheck images, ports, credentials, health checks, volumes, network, Redis usage, and RabbitMQ implementation status.
     - Update last_updated when this document changes materially.
@@ -56,7 +58,8 @@ Changing Compose credentials or ports does not update application `.env` files a
 - API Gateway connects to Redis for shared throttling state.
 - `@food/redis` manages the Redis client lifecycle and graceful shutdown.
 - RabbitMQ is provisioned for future messaging but is not referenced by application code.
-- Payment Service uses Stripe as an external HTTPS dependency, but no current application flow invokes it.
+- API Gateway receives Stripe webhook HTTPS requests and forwards them to Payment Service over gRPC for signature verification.
+- Payment Service uses Stripe as an external HTTPS dependency for future PaymentIntent calls.
 
 Feature-specific Redis behavior belongs outside `@food/redis`. The package provides connection infrastructure, while Gateway owns the throttling algorithm and keys.
 
@@ -67,3 +70,4 @@ Feature-specific Redis behavior belongs outside `@food/redis`. The package provi
 - No application health/readiness endpoints cover PostgreSQL, Redis, or RabbitMQ collectively.
 - No production container or deployment definitions are currently present.
 - Payment Service requires outbound HTTPS access to Stripe when PaymentIntent creation is invoked.
+- Production ingress must expose the Gateway webhook route over HTTPS; Payment Service remains internal.
