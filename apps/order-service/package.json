@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@food/contracts": "workspace:*",
+    "@food/messaging": "workspace:*",
     "@grpc/grpc-js": "^1.14.4",
     "@grpc/proto-loader": "^0.8.1",
     "@nestjs/common": "^11.0.1",

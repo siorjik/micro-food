@@ -7,6 +7,8 @@ doc_sync:
     - .env.example
     - package.json
     - packages/redis/src/**
+    - packages/messaging/src/**
+    - apps/order-service/src/order/**
     - apps/api-gateway/src/throttling/**
     - apps/api-gateway/src/payment/**
     - apps/payment-service/src/**
@@ -57,7 +59,8 @@ Changing Compose credentials or ports does not update application `.env` files a
 - Auth, Catalog, and Order connect directly to PostgreSQL.
 - API Gateway connects to Redis for shared throttling state.
 - `@food/redis` manages the Redis client lifecycle and graceful shutdown.
-- RabbitMQ is provisioned for future messaging but is not referenced by application code.
+- Order and Payment use RabbitMQ through `@food/messaging` for `order.created.v1` delivery.
+- Payment retries failed order messages three times, then routes them to `payment.order-created.v1.dead`.
 - API Gateway receives Stripe webhook HTTPS requests and forwards them to Payment Service over gRPC for signature verification.
 - Payment Service uses Stripe as an external HTTPS dependency for future PaymentIntent calls.
 
@@ -67,7 +70,7 @@ Feature-specific Redis behavior belongs outside `@food/redis`. The package provi
 
 - Database services verify connectivity during application startup and fail fast.
 - Redis is required for Gateway startup; throttling has no in-memory fallback.
-- No application health/readiness endpoints cover PostgreSQL, Redis, or RabbitMQ collectively.
+- RabbitMQ is required for Order and Payment startup, but no public health endpoint reports it.
 - No production container or deployment definitions are currently present.
 - Payment Service requires outbound HTTPS access to Stripe when PaymentIntent creation is invoked.
 - Production ingress must expose the Gateway webhook route over HTTPS; Payment Service remains internal.

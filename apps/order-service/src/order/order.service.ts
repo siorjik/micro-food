@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common'
 import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
 import type { Order as OrderResponse } from '@food/contracts/order'
+import { randomUUID } from 'node:crypto'
+import { RabbitMqService } from '@food/messaging'
 import type { Order as OrderRecord, OrderItem as OrderItemRecord } from '../db/schema'
 import { OrderRepository } from '../repositories/order.repository'
 import { CatalogClientService } from './catalog-client.service'
@@ -13,7 +15,8 @@ const MAX_MONEY_CENTS = 9_999_999_999
 export class OrderService {
   constructor(
     private readonly catalogClient: CatalogClientService,
-    private readonly orderRepository: OrderRepository
+    private readonly orderRepository: OrderRepository,
+    private readonly rabbitMq: RabbitMqService
   ) {}
 
   async createOrder(customerId: string, request: CreateOrderDto, authorization: string): Promise<OrderResponse> {
@@ -69,6 +72,13 @@ export class OrderService {
     const created = await this.orderRepository.create({
       order: { customerId, totalAmount: formatMoney(totalAmountCents) },
       items
+    })
+
+    await this.rabbitMq.publishOrderCreated({
+      eventId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+      orderId: created.order.id,
+      amount: created.order.totalAmount
     })
 
     return mapOrder(created.order, created.items)

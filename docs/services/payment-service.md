@@ -13,6 +13,7 @@ doc_sync:
     - apps/payment-service/.env.example
     - packages/contracts/proto/payment.proto
     - packages/contracts/src/payment.ts
+    - packages/messaging/src/**
     - package.json
     - compose.yaml
   instructions:
@@ -22,17 +23,18 @@ doc_sync:
 
 # Payment Service
 
-Payment Service is the exclusive owner of the server-side Stripe integration. It can create Stripe PaymentIntents through an internal domain method and verify Stripe webhook deliveries forwarded by API Gateway. It is not connected to Order Service or RabbitMQ yet.
+Payment Service is the exclusive owner of the server-side Stripe integration. It consumes created orders through RabbitMQ, creates Stripe PaymentIntents, and verifies webhook deliveries forwarded by API Gateway.
 
 ## Current responsibilities
 
 - Initialize the official Stripe Node SDK from a service-local secret key.
 - Create PaymentIntents using integer minor units, a lowercase currency, automatic payment methods, order metadata, and a caller-supplied idempotency key.
 - Return the provider ID, amount, currency, status, and client secret to a future trusted application layer.
+- Consume `order.created.v1` using a stable `order:<id>:payment-intent:v1` Stripe idempotency key.
 - Expose `payment.v1.PaymentService.Check` over internal gRPC.
 - Verify raw Stripe webhook payloads through `payment.v1.PaymentService.HandleStripeWebhook`.
 
-Payment Service currently owns no database schema. It accepts no public HTTP traffic and does not update orders, publish or consume RabbitMQ messages, confirm payments, issue refunds, or store payment state.
+Payment Service currently owns no database schema. It accepts no public HTTP traffic and does not update orders, publish payment results, confirm payments, issue refunds, or store payment state.
 
 ## Stripe boundary
 
@@ -45,7 +47,7 @@ Payment Service currently owns no database schema. It accepts no public HTTP tra
 | `orderId`        | Non-empty internal order reference stored as metadata      |
 | `idempotencyKey` | Non-empty key of at most 255 characters supplied to Stripe |
 
-The future RabbitMQ consumer must derive amount and currency from trusted order data. It must not forward client-submitted totals. One stable idempotency key should represent one order payment attempt so message redelivery cannot create duplicate PaymentIntents.
+The RabbitMQ consumer derives the amount from trusted Order data and applies Payment Service's `STRIPE_CURRENCY`. Currency is not part of the RabbitMQ event. Its stable idempotency key prevents message redelivery from creating duplicate PaymentIntents.
 
 Stripe calls use automatic payment methods, two SDK-level network retries, and a ten-second request timeout. SDK initialization does not make a network request, so the gRPC check confirms process configuration rather than live Stripe reachability.
 
@@ -70,6 +72,8 @@ Create `apps/payment-service/.env`:
 
 ```dotenv
 PAYMENT_GRPC_URL=0.0.0.0:5054
+RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
+STRIPE_CURRENCY=usd
 STRIPE_SECRET_KEY=<stripe-test-secret-key>
 STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
 ```
@@ -106,9 +110,9 @@ For manual local delivery with Stripe CLI, start Gateway and Payment Service, th
 stripe listen --forward-to localhost:8080/api/v1/payments/stripe/webhook
 ```
 
-## Deferred RabbitMQ workflow
+## RabbitMQ behavior
 
-The intended next phase is an explicit asynchronous workflow from Order Service to Payment Service. That phase must define message contracts, publisher confirmation, idempotent consumption, retry and dead-letter behavior, payment persistence, webhook event processing, and order status reconciliation before messaging is documented as implemented.
+Payment consumes `order.created.v1` from `payment.order-created.v1`. Processing failures retry three times after five-second delays, then move to `payment.order-created.v1.dead`. Publishing payment results, payment persistence, webhook event processing, and order-status reconciliation remain deferred.
 
 ## Source map
 
@@ -121,6 +125,7 @@ apps/payment-service/
 │   └── payment/
 │       ├── payment.controller.ts      # Internal health and webhook RPCs
 │       ├── payment.module.ts          # Payment composition boundary
+│       ├── order-created.consumer.ts  # RabbitMQ order consumer
 │       ├── stripe.provider.ts         # Stripe SDK configuration
 │       ├── stripe-payment.service.ts  # PaymentIntent adapter
 │       └── stripe-webhook.service.ts  # Signature verification

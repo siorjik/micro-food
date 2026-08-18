@@ -27,6 +27,7 @@ Micro Food is a NestJS backend organized as a pnpm monorepo. External clients us
 | `@food/order-service`   | gRPC service     | Checkout validation, totals, order persistence                                 | PostgreSQL `orders` schema  |
 | `@food/payment-service` | gRPC service     | Stripe client ownership, PaymentIntent creation, webhook verification          | None                        |
 | `@food/contracts`       | Shared library   | Protobuf definitions, generated NestJS types, token/role types                 | None                        |
+| `@food/messaging`       | Shared library   | RabbitMQ connection, order event shape, retries, and dead-letter topology      | None                        |
 | `@food/redis`           | Shared library   | NestJS Redis connection infrastructure                                         | None                        |
 
 ## Communication map
@@ -57,7 +58,9 @@ Stripe webhook -----> API Gateway -----> Payment Service -----> Stripe API
 
 All services currently share one PostgreSQL database server and database, but schema ownership is exclusive. Services must not query another service's schema directly. Order Service obtains catalog data through gRPC and stores checkout snapshots rather than joining Catalog tables.
 
-Payment Service owns the Stripe SDK, API secret key, and webhook signing secret. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature before Gateway acknowledges the delivery. No application invokes PaymentIntent creation yet; Order-to-payment delivery over RabbitMQ and payment persistence remain deferred.
+Payment Service owns the Stripe SDK, API secret key, and webhook signing secret. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature before Gateway acknowledges the delivery.
+
+After persisting an order, Order Service publishes its ID and authoritative total through `order.created.v1`. Payment Service consumes it, applies its configured Stripe currency, and creates a PaymentIntent using a stable per-order idempotency key. This flow is one-way: Payment does not yet publish results back to Order.
 
 ## Security boundaries
 
@@ -75,12 +78,12 @@ Stripe webhooks do not use customer JWT authentication. Gateway preserves the ra
 - There are no foreign keys across service-owned schemas.
 - Order creation reads Catalog synchronously, then writes Orders transactionally.
 - Catalog changes between lookup and order persistence are not covered by a distributed transaction.
-- RabbitMQ is provisioned but no service currently publishes or consumes messages.
+- RabbitMQ carries `order.created.v1` from Order to Payment with three delayed retries and a dead-letter queue.
 - Payment Service does not yet persist provider state or update orders.
 
 ## Synchronous failure behavior
 
-Gateway maps known gRPC errors to HTTP responses. A downstream service outage therefore affects the corresponding endpoint immediately. Order creation also depends on Catalog availability. Stripe webhook delivery depends synchronously on Payment Service; an outage returns `503` so Stripe can retry. There are no application-level retries, circuit breakers, queues, or asynchronous fallbacks in the current application layer.
+Gateway maps known gRPC errors to HTTP responses. Order creation depends on Catalog and waits for RabbitMQ publisher confirmation after the database transaction. Consumer failures retry three times after five-second delays, then move to `payment.order-created.v1.dead`. Stripe webhook delivery still depends synchronously on Payment Service.
 
 ## Extension rules
 

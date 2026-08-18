@@ -12,6 +12,7 @@ doc_sync:
     - packages/contracts/proto/order.proto
     - packages/contracts/proto/catalog.proto
     - packages/contracts/src/access-token.ts
+    - packages/messaging/src/**
   instructions:
     - Recheck RPCs, catalog integration, calculations, snapshots, transaction boundaries, schema, migrations, and configuration.
     - Update last_updated when this document changes materially.
@@ -19,7 +20,7 @@ doc_sync:
 
 # Order Service
 
-Order Service owns order creation and persistence. It is a NestJS gRPC service that owns the PostgreSQL `orders` schema, listens on `0.0.0.0:5053` by default, and calls Catalog Service during checkout.
+Order Service owns order creation and persistence. It calls Catalog during checkout and publishes created orders to Payment through RabbitMQ.
 
 ## Responsibilities
 
@@ -30,6 +31,7 @@ Order Service owns order creation and persistence. It is a NestJS gRPC service t
 - Calculate item totals and the order total without floating-point arithmetic.
 - Snapshot item names and prices at checkout time.
 - Insert the order and all items in one PostgreSQL transaction.
+- Publish `order.created.v1` after the transaction receives RabbitMQ confirmation.
 
 Clients cannot provide a customer ID, price, total, status, or snapshot value.
 
@@ -55,6 +57,7 @@ CreateOrder request
   -> calculate totals in integer cents
   -> snapshot name and unit price
   -> insert order and items in one transaction
+  -> publish order ID and authoritative total
   -> return pending order
 ```
 
@@ -117,6 +120,7 @@ Migration history is recorded in `orders.__drizzle_migrations`.
 | `ORDER_GRPC_URL`    | No       | `0.0.0.0:5053`    | gRPC listen address             |
 | `CATALOG_GRPC_URL`  | No       | `localhost:5052`  | Catalog Service client address  |
 | `DATABASE_URL`      | Yes      | —                 | PostgreSQL connection URL       |
+| `RABBITMQ_URL`      | No       | local Compose URL | RabbitMQ connection URL         |
 | `JWT_ACCESS_PUBLIC` | Yes      | —                 | Base64-encoded P-256 public key |
 | `JWT_ISSUER`        | No       | `micro-food-auth` | Expected token issuer           |
 | `JWT_AUDIENCE`      | No       | `micro-food-api`  | Expected token audience         |
@@ -129,6 +133,8 @@ pnpm --filter @food/order-service build
 ```
 
 Order Service currently has no package-level test script or local test files. The Gateway catalog E2E suite verifies that order requests require authentication, but there is no dedicated successful order-creation E2E suite yet.
+
+The RabbitMQ publish occurs after the database transaction. If confirmation fails, the RPC fails even though the order is already stored; a transactional outbox is intentionally outside this initial messaging package.
 
 ## Source map
 

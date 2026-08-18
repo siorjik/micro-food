@@ -15,7 +15,7 @@ doc_sync:
 
 # gRPC contracts
 
-`@food/contracts` is the public interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually.
+`@food/contracts` is the public gRPC interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually. The RabbitMQ order event is exported separately by `@food/messaging`.
 
 ## Contract files
 

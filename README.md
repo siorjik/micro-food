@@ -26,6 +26,7 @@ HTTP client
         -> Catalog Service -> catalog PostgreSQL schema
         -> Order Service   -> orders PostgreSQL schema
              -> Catalog Service
+             -> RabbitMQ -> Payment Service -> Stripe API
 
 Stripe webhook -> API Gateway -> Payment Service -> Stripe API
 
@@ -40,6 +41,7 @@ API Gateway -> Redis throttling
 | `@food/order-service`   | Order creation and persistence         | `localhost:5053`               |
 | `@food/payment-service` | Stripe PaymentIntent integration       | `localhost:5054`               |
 | `@food/contracts`       | Shared protobuf contracts and types    | Library                        |
+| `@food/messaging`       | Shared RabbitMQ infrastructure         | Library                        |
 | `@food/redis`           | Shared Redis connection infrastructure | Library                        |
 
 ## Quick start

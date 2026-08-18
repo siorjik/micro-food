@@ -39,6 +39,7 @@ JWT_AUDIENCE=micro-food-api
 ```dotenv
 AUTH_GRPC_URL=0.0.0.0:5051
 DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
+RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
 JWT_ACCESS_PRIVATE=<base64-private-key>
 JWT_ACCESS_PUBLIC=<base64-public-key>
 ACCESS_TOKEN_TTL_SECONDS=900
@@ -72,6 +73,8 @@ JWT_AUDIENCE=micro-food-api
 
 ```dotenv
 PAYMENT_GRPC_URL=0.0.0.0:5054
+RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
+STRIPE_CURRENCY=usd
 STRIPE_SECRET_KEY=<stripe-secret-key>
 STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
 ```
@@ -86,6 +89,7 @@ STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
 | `ORDER_GRPC_URL`             | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
 | `PAYMENT_GRPC_URL`           | Gateway client / Payment listener            | No       | Context-specific `localhost:5054` / `0.0.0.0:5054` |
 | `DATABASE_URL`               | Auth, Catalog, Order                         | Yes      | —                                                  |
+| `RABBITMQ_URL`               | Order, Payment                               | No       | `amqp://micro_food:micro_food@localhost:5672`      |
 | `REDIS_URL`                  | Gateway                                      | Yes      | —                                                  |
 | `JWT_ACCESS_PRIVATE`         | Auth only                                    | Yes      | —                                                  |
 | `JWT_ACCESS_PUBLIC`          | Gateway, Auth, Catalog, Order                | Yes      | —                                                  |
@@ -99,6 +103,7 @@ STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
 | `THROTTLE_BLOCK_DURATION_MS` | Gateway                                      | No       | `60000`                                            |
 | `STRIPE_SECRET_KEY`          | Payment                                      | Yes      | —                                                  |
 | `STRIPE_WEBHOOK_SECRET`      | Payment                                      | Yes      | —                                                  |
+| `STRIPE_CURRENCY`            | Payment                                      | No       | `usd`                                              |
 
 ## JWT key requirements
 
@@ -113,3 +118,5 @@ Use `localhost` addresses when applications run directly on the development mach
 `COOKIE_DOMAIN` accepts a hostname only, such as `api.example.com` or `.example.com`. It must not contain a protocol, port, path, or whitespace. Leave it empty for localhost.
 
 Use a Stripe test-mode API key and the signing secret for the exact local or Dashboard webhook endpoint during development. Both secrets belong only in Payment Service and must never be exposed to clients, other services, logs, or committed environment files. Stripe CLI and Dashboard endpoints use different signing secrets.
+
+`STRIPE_CURRENCY` must be a lowercase three-letter currency code and is owned by Payment Service; it is not included in Order messages. Order and Payment disable RabbitMQ connections under `NODE_ENV=test` so the existing E2E suite cannot publish into a developer queue.
