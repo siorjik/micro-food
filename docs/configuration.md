@@ -81,6 +81,13 @@ STRIPE_SECRET_KEY=<stripe-secret-key>
 STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
 ```
 
+## Kitchen Service
+
+```dotenv
+KITCHEN_GRPC_URL=0.0.0.0:5055
+DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
+```
+
 ## Variable reference
 
 | Variable                     | Service scope                                | Required | Default                                            |
@@ -90,7 +97,8 @@ STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
 | `CATALOG_GRPC_URL`           | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
 | `ORDER_GRPC_URL`             | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
 | `PAYMENT_GRPC_URL`           | Gateway and Order clients / Payment listener | No       | Context-specific `localhost:5054` / `0.0.0.0:5054` |
-| `DATABASE_URL`               | Auth, Catalog, Order                         | Yes      | —                                                  |
+| `KITCHEN_GRPC_URL`           | Kitchen listener                             | No       | `0.0.0.0:5055`                                     |
+| `DATABASE_URL`               | Auth, Catalog, Order, Kitchen                | Yes      | —                                                  |
 | `RABBITMQ_URL`               | Order, Payment                               | No       | `amqp://micro_food:micro_food@localhost:5672`      |
 | `REDIS_URL`                  | Gateway                                      | Yes      | —                                                  |
 | `JWT_ACCESS_PRIVATE`         | Auth only                                    | Yes      | —                                                  |

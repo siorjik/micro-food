@@ -48,8 +48,9 @@ Create an ignored `.env` file in each application directory:
 - `apps/catalog-service/.env`
 - `apps/order-service/.env`
 - `apps/payment-service/.env`
+- `apps/kitchen-service/.env`
 
-Use the tables and examples in [Configuration](configuration.md). Gateway, Auth, Catalog, and Order must share matching JWT issuer, audience, and public key settings. Only Auth Service receives the private key; Payment Service receives no JWT keys.
+Use the tables and examples in [Configuration](configuration.md). Gateway, Auth, Catalog, and Order must share matching JWT issuer, audience, and public key settings. Only Auth Service receives the private key; Payment and Kitchen receive no JWT keys.
 
 ## Apply migrations
 
@@ -57,6 +58,7 @@ Use the tables and examples in [Configuration](configuration.md). Gateway, Auth,
 pnpm --filter @food/auth-service db:migrate
 pnpm --filter @food/catalog-service db:migrate
 pnpm --filter @food/order-service db:migrate
+pnpm --filter @food/kitchen-service db:migrate
 ```
 
 Optionally seed starter catalog data:
@@ -83,6 +85,7 @@ pnpm dev:auth
 pnpm dev:catalog
 pnpm dev:order
 pnpm dev:payment
+pnpm dev:kitchen
 ```
 
 For focused payment webhook development, start Gateway, Payment Service, and the Stripe listener together:
@@ -117,6 +120,7 @@ Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/do
 | `pnpm dev`                | Run all applications and local Stripe webhook forwarding                |
 | `pnpm dev:apps`           | Run all applications without Stripe webhook forwarding                  |
 | `pnpm dev:payments`       | Run Gateway, Payment Service, and local Stripe webhook forwarding       |
+| `pnpm dev:kitchen`        | Run Kitchen Service                                                     |
 | `pnpm build`              | Build every workspace                                                   |
 | `pnpm test`               | Run declared workspace unit tests; currently fails where no tests exist |
 | `pnpm test:e2e`           | Run the multi-service E2E suite                                         |

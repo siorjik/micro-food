@@ -39,6 +39,7 @@ Repository-wide instructions for coding agents are defined in [AGENTS.md](../AGE
 - [Catalog Service](services/catalog-service.md)
 - [Order Service](services/order-service.md)
 - [Payment Service](services/payment-service.md)
+- [Kitchen Service](services/kitchen-service.md)
 
 ## Documentation convention
 

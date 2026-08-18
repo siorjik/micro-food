@@ -28,6 +28,8 @@ HTTP client
              -> Catalog Service
              -> Payment Service -> Stripe API
 
+Kitchen Service -> kitchen PostgreSQL schema
+
 Stripe webhook -> API Gateway -> Payment Service -> RabbitMQ -> Order Service
 
 API Gateway -> Redis throttling
@@ -40,6 +42,7 @@ API Gateway -> Redis throttling
 | `@food/catalog-service` | Categories and menu items              | `localhost:5052`               |
 | `@food/order-service`   | Order creation and persistence         | `localhost:5053`               |
 | `@food/payment-service` | Stripe PaymentIntent integration       | `localhost:5054`               |
+| `@food/kitchen-service` | Kitchen tickets and preparation state  | `localhost:5055`               |
 | `@food/contracts`       | Shared protobuf contracts and types    | Library                        |
 | `@food/messaging`       | Shared RabbitMQ infrastructure         | Library                        |
 | `@food/redis`           | Shared Redis connection infrastructure | Library                        |
@@ -54,12 +57,13 @@ pnpm install
 pnpm infra:up
 ```
 
-Create the five application `.env` files described in [Configuration](docs/configuration.md), then apply migrations:
+Create the six application `.env` files described in [Configuration](docs/configuration.md), then apply migrations:
 
 ```bash
 pnpm --filter @food/auth-service db:migrate
 pnpm --filter @food/catalog-service db:migrate
 pnpm --filter @food/order-service db:migrate
+pnpm --filter @food/kitchen-service db:migrate
 pnpm --filter @food/catalog-service db:seed
 ```
 
@@ -126,6 +130,7 @@ The [documentation index](docs/README.md) is the canonical guide.
 - [Catalog Service](docs/services/catalog-service.md)
 - [Order Service](docs/services/order-service.md)
 - [Payment Service](docs/services/payment-service.md)
+- [Kitchen Service](docs/services/kitchen-service.md)
 
 ## Common commands
 
@@ -134,6 +139,7 @@ The [documentation index](docs/README.md) is the canonical guide.
 | `pnpm dev`          | Start all applications and Stripe CLI  |
 | `pnpm dev:apps`     | Start applications without Stripe CLI  |
 | `pnpm dev:payments` | Start Gateway, Payment, and Stripe CLI |
+| `pnpm dev:kitchen`  | Start Kitchen Service                  |
 | `pnpm build`        | Build every workspace                  |
 | `pnpm test`         | Run declared workspace unit tests      |
 | `pnpm test:e2e`     | Run the multi-service E2E suite        |

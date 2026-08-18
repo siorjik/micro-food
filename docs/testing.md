@@ -73,8 +73,10 @@ PostgreSQL and Redis must already be reachable. The runner can create the test d
 - No matching unit tests in Gateway, Auth, or Catalog source trees.
 - No Order Service test command or local tests.
 - No Payment Service test command or local tests.
+- No Kitchen Service test command or local tests.
 - No RabbitMQ integration coverage; broker I/O is disabled under `NODE_ENV=test` to preserve test isolation.
 - Payment Service is not included in the multi-service E2E runner, so PaymentIntent creation, Stripe webhook verification, and the resulting paid-order transition are not covered automatically.
+- Kitchen Service is not included in the multi-service E2E runner; only its compilation is currently verified automatically.
 - No dedicated successful order-payment E2E test.
 - Refresh rotation/reuse, logout, user updates, password changes, and throttling need explicit E2E coverage.
 - No formal coverage threshold is configured.

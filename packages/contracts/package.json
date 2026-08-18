@@ -29,6 +29,11 @@
       "import": "./dist/catalog.js",
       "require": "./dist/catalog.js"
     },
+    "./kitchen": {
+      "types": "./dist/kitchen.d.ts",
+      "import": "./dist/kitchen.js",
+      "require": "./dist/kitchen.js"
+    },
     "./order": {
       "types": "./dist/order.d.ts",
       "import": "./dist/order.js",
@@ -46,11 +51,12 @@
     },
     "./auth.proto": "./proto/auth.proto",
     "./catalog.proto": "./proto/catalog.proto",
+    "./kitchen.proto": "./proto/kitchen.proto",
     "./order.proto": "./proto/order.proto",
     "./payment.proto": "./proto/payment.proto"
   },
   "scripts": {
-    "generate": "grpc_tools_node_protoc -I=proto --ts_proto_out=src/generated --ts_proto_opt=nestJs=true,esModuleInterop=true,importSuffix=.js,addGrpcMetadata=true proto/auth.proto proto/catalog.proto proto/order.proto proto/payment.proto",
+    "generate": "grpc_tools_node_protoc -I=proto --ts_proto_out=src/generated --ts_proto_opt=nestJs=true,esModuleInterop=true,importSuffix=.js,addGrpcMetadata=true proto/auth.proto proto/catalog.proto proto/kitchen.proto proto/order.proto proto/payment.proto",
     "build": "pnpm run generate && tsc -p tsconfig.json"
   },
   "dependencies": {

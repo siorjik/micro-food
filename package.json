@@ -24,6 +24,7 @@
     "dev:gateway": "pnpm --filter @food/api-gateway start:dev",
     "dev:auth": "pnpm --filter @food/auth-service start:dev",
     "dev:catalog": "pnpm --filter @food/catalog-service start:dev",
+    "dev:kitchen": "pnpm --filter @food/kitchen-service start:dev",
     "dev:order": "pnpm --filter @food/order-service start:dev",
     "dev:payment": "pnpm --filter @food/payment-service start:dev",
     "dev:stripe": "stripe listen --forward-to localhost:8080/api/v1/payments/stripe/webhook",

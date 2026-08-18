@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package kitchen.v1;
+
+service KitchenService {
+  rpc Check (CheckRequest) returns (CheckResponse);
+}
+
+message CheckRequest {}
+
+message CheckResponse {
+  string service = 1;
+  string status = 2;
+}

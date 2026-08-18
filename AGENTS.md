@@ -101,6 +101,7 @@ Micro Food is a pnpm monorepo using NestJS applications and shared packages.
 - `apps/catalog-service` owns categories, menu items, availability, and the PostgreSQL `catalog` schema.
 - `apps/order-service` owns checkout calculations, order persistence, and the PostgreSQL `orders` schema.
 - `apps/payment-service` owns Stripe integration and must not expose provider secrets or accept client-supplied authoritative totals.
+- `apps/kitchen-service` owns kitchen tickets, preparation state, and the PostgreSQL `kitchen` schema.
 - `packages/contracts` owns protobuf contracts, generated gRPC types, access-token validation, and shared roles.
 - `packages/messaging` owns generic RabbitMQ connection, publishing, consumption/retry infrastructure, and shared event shapes.
 - `packages/redis` owns generic NestJS Redis connection infrastructure, not feature behavior.
@@ -163,6 +164,7 @@ Migration commands:
 pnpm --filter @food/auth-service db:migrate
 pnpm --filter @food/catalog-service db:migrate
 pnpm --filter @food/order-service db:migrate
+pnpm --filter @food/kitchen-service db:migrate
 ```
 
 ## Money and ordering invariants

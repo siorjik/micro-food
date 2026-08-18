@@ -56,7 +56,7 @@ Changing Compose credentials or ports does not update application `.env` files a
 
 ## Current application usage
 
-- Auth, Catalog, and Order connect directly to PostgreSQL.
+- Auth, Catalog, Order, and Kitchen connect directly to PostgreSQL.
 - API Gateway connects to Redis for shared throttling state.
 - `@food/redis` manages the Redis client lifecycle and graceful shutdown.
 - Order and Payment use RabbitMQ through `@food/messaging` for `payment.succeeded.v1` delivery.
