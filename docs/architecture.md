@@ -25,6 +25,7 @@ Micro Food is a NestJS backend organized as a pnpm monorepo. External clients us
 | `@food/auth-service`    | gRPC service     | Users, credentials, JWTs, refresh sessions                                     | PostgreSQL `auth` schema    |
 | `@food/catalog-service` | gRPC service     | Categories, menu items, availability                                           | PostgreSQL `catalog` schema |
 | `@food/order-service`   | gRPC service     | Checkout validation, totals, order persistence                                 | PostgreSQL `orders` schema  |
+| `@food/payment-service` | gRPC service     | Stripe client ownership and PaymentIntent creation foundation                  | None                        |
 | `@food/contracts`       | Shared library   | Protobuf definitions, generated NestJS types, token/role types                 | None                        |
 | `@food/redis`           | Shared library   | NestJS Redis connection infrastructure                                         | None                        |
 
@@ -50,9 +51,13 @@ API Gateway -----> Auth Service
                    orders schema
 
 API Gateway -----> Redis (rate limits)
+
+Payment Service -----> Stripe
 ```
 
 All services currently share one PostgreSQL database server and database, but schema ownership is exclusive. Services must not query another service's schema directly. Order Service obtains catalog data through gRPC and stores checkout snapshots rather than joining Catalog tables.
+
+Payment Service owns the Stripe SDK and secret key. Its current gRPC contract exposes only a health check; no application invokes its PaymentIntent creation method yet. Order-to-payment delivery over RabbitMQ, payment persistence, and Stripe webhook ingestion are explicitly deferred.
 
 ## Security boundaries
 
@@ -69,6 +74,7 @@ Refresh tokens are different: Gateway manages their `HttpOnly` cookie, while Aut
 - Order creation reads Catalog synchronously, then writes Orders transactionally.
 - Catalog changes between lookup and order persistence are not covered by a distributed transaction.
 - RabbitMQ is provisioned but no service currently publishes or consumes messages.
+- Payment Service does not yet persist provider state or update orders.
 
 ## Synchronous failure behavior
 

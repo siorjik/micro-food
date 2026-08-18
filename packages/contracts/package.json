@@ -34,6 +34,11 @@
       "import": "./dist/order.js",
       "require": "./dist/order.js"
     },
+    "./payment": {
+      "types": "./dist/payment.d.ts",
+      "import": "./dist/payment.js",
+      "require": "./dist/payment.js"
+    },
     "./roles": {
       "types": "./dist/roles.d.ts",
       "import": "./dist/roles.js",
@@ -41,10 +46,11 @@
     },
     "./auth.proto": "./proto/auth.proto",
     "./catalog.proto": "./proto/catalog.proto",
-    "./order.proto": "./proto/order.proto"
+    "./order.proto": "./proto/order.proto",
+    "./payment.proto": "./proto/payment.proto"
   },
   "scripts": {
-    "generate": "grpc_tools_node_protoc -I=proto --ts_proto_out=src/generated --ts_proto_opt=nestJs=true,esModuleInterop=true,importSuffix=.js,addGrpcMetadata=true proto/auth.proto proto/catalog.proto proto/order.proto",
+    "generate": "grpc_tools_node_protoc -I=proto --ts_proto_out=src/generated --ts_proto_opt=nestJs=true,esModuleInterop=true,importSuffix=.js,addGrpcMetadata=true proto/auth.proto proto/catalog.proto proto/order.proto proto/payment.proto",
     "build": "pnpm run generate && tsc -p tsconfig.json"
   },
   "dependencies": {

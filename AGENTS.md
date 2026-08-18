@@ -100,6 +100,7 @@ Micro Food is a pnpm monorepo using NestJS applications and shared packages.
 - `apps/auth-service` owns users, credentials, JWT issuance, refresh sessions, and the PostgreSQL `auth` schema.
 - `apps/catalog-service` owns categories, menu items, availability, and the PostgreSQL `catalog` schema.
 - `apps/order-service` owns checkout calculations, order persistence, and the PostgreSQL `orders` schema.
+- `apps/payment-service` owns Stripe integration and must not expose provider secrets or accept client-supplied authoritative totals.
 - `packages/contracts` owns protobuf contracts, generated gRPC types, access-token validation, and shared roles.
 - `packages/redis` owns generic NestJS Redis connection infrastructure, not feature behavior.
 
@@ -120,6 +121,7 @@ Add runnable services under `apps/` and shared runtime libraries or contracts un
 - Preserve generic invalid-credential responses so login does not disclose whether an email exists.
 - Keep refresh cookies `HttpOnly`, `SameSite=Strict`, scoped to `/api/v1/auth`, and `Secure` in production.
 - Do not log credentials, JWTs, cookies, authorization metadata, private keys, or database passwords.
+- Stripe secret keys and PaymentIntent client secrets must not be logged or shared outside the flows that require them.
 
 ## gRPC contract rules
 
@@ -176,6 +178,7 @@ pnpm --filter @food/order-service db:migrate
 - Keep feature-specific Redis algorithms outside the generic `@food/redis` connection package.
 - Redis is required for Gateway startup; there is no in-memory throttling fallback.
 - RabbitMQ exists in Compose but is not used by application code. Do not document messaging as implemented until publishers, consumers, contracts, retries, and failure behavior exist.
+- Payment Service is not connected to Order Service yet. Add that workflow through explicit RabbitMQ contracts, idempotent consumers, retries, and failure handling in a later task.
 
 ## Testing and verification
 
@@ -197,6 +200,8 @@ Current caveats may change and must be rechecked rather than assumed:
 - Order Service currently has no package-level test command.
 - `pnpm lint` scripts use `--fix` and therefore mutate files; do not treat them as read-only checks.
 - The repository-wide formatting check may expose pre-existing Drizzle metadata formatting issues. Format only task-related files unless broader formatting was requested.
+
+Do not create new `*.spec.ts` files by default. Only create spec-based tests when the user explicitly requests them. When verification coverage is requested, prefer updating an existing appropriate test file before introducing a new test file.
 
 The E2E runner writes to PostgreSQL and Redis. Preserve its safety checks:
 

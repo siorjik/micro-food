@@ -1,0 +1,14 @@
+syntax = "proto3";
+
+package payment.v1;
+
+service PaymentService {
+  rpc Check (CheckRequest) returns (CheckResponse);
+}
+
+message CheckRequest {}
+
+message CheckResponse {
+  string service = 1;
+  string status = 2;
+}

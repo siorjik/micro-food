@@ -67,6 +67,13 @@ JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
 ```
 
+## Payment Service
+
+```dotenv
+PAYMENT_GRPC_URL=0.0.0.0:5054
+STRIPE_SECRET_KEY=<stripe-secret-key>
+```
+
 ## Variable reference
 
 | Variable                     | Service scope                                | Required | Default                                            |
@@ -75,6 +82,7 @@ JWT_AUDIENCE=micro-food-api
 | `AUTH_GRPC_URL`              | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
 | `CATALOG_GRPC_URL`           | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
 | `ORDER_GRPC_URL`             | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
+| `PAYMENT_GRPC_URL`           | Payment listener                             | No       | `0.0.0.0:5054`                                     |
 | `DATABASE_URL`               | Auth, Catalog, Order                         | Yes      | —                                                  |
 | `REDIS_URL`                  | Gateway                                      | Yes      | —                                                  |
 | `JWT_ACCESS_PRIVATE`         | Auth only                                    | Yes      | —                                                  |
@@ -87,6 +95,7 @@ JWT_AUDIENCE=micro-food-api
 | `THROTTLE_TTL_MS`            | Gateway                                      | No       | `60000`                                            |
 | `THROTTLE_LIMIT`             | Gateway                                      | No       | `100`                                              |
 | `THROTTLE_BLOCK_DURATION_MS` | Gateway                                      | No       | `60000`                                            |
+| `STRIPE_SECRET_KEY`          | Payment                                      | Yes      | —                                                  |
 
 ## JWT key requirements
 
@@ -99,3 +108,5 @@ Issuer and audience must match across all applications. TTL variables and thrott
 Use `localhost` addresses when applications run directly on the development machine. Containerized applications must use Compose network service names such as `postgres` or `redis` instead.
 
 `COOKIE_DOMAIN` accepts a hostname only, such as `api.example.com` or `.example.com`. It must not contain a protocol, port, path, or whitespace. Leave it empty for localhost.
+
+Use a Stripe test-mode secret key during local development. The secret key belongs only in Payment Service and must never be exposed to clients, other services, logs, or committed environment files.

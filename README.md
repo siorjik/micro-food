@@ -27,6 +27,8 @@ HTTP client
         -> Order Service   -> orders PostgreSQL schema
              -> Catalog Service
 
+Payment Service -> Stripe
+
 API Gateway -> Redis throttling
 ```
 
@@ -36,6 +38,7 @@ API Gateway -> Redis throttling
 | `@food/auth-service`    | Users, JWTs, and refresh sessions      | `localhost:5051`               |
 | `@food/catalog-service` | Categories and menu items              | `localhost:5052`               |
 | `@food/order-service`   | Order creation and persistence         | `localhost:5053`               |
+| `@food/payment-service` | Stripe PaymentIntent integration       | `localhost:5054`               |
 | `@food/contracts`       | Shared protobuf contracts and types    | Library                        |
 | `@food/redis`           | Shared Redis connection infrastructure | Library                        |
 
@@ -49,7 +52,7 @@ pnpm install
 pnpm infra:up
 ```
 
-Create the four application `.env` files described in [Configuration](docs/configuration.md), then apply migrations:
+Create the five application `.env` files described in [Configuration](docs/configuration.md), then apply migrations:
 
 ```bash
 pnpm --filter @food/auth-service db:migrate
@@ -87,6 +90,7 @@ The [documentation index](docs/README.md) is the canonical guide.
 - [Auth Service](docs/services/auth-service.md)
 - [Catalog Service](docs/services/catalog-service.md)
 - [Order Service](docs/services/order-service.md)
+- [Payment Service](docs/services/payment-service.md)
 
 ## Common commands
 

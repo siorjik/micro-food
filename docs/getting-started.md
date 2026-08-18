@@ -46,8 +46,9 @@ Create an ignored `.env` file in each application directory:
 - `apps/auth-service/.env`
 - `apps/catalog-service/.env`
 - `apps/order-service/.env`
+- `apps/payment-service/.env`
 
-Use the tables and examples in [Configuration](configuration.md). All services must share matching JWT issuer, audience, and public key settings. Only Auth Service receives the private key.
+Use the tables and examples in [Configuration](configuration.md). Gateway, Auth, Catalog, and Order must share matching JWT issuer, audience, and public key settings. Only Auth Service receives the private key; Payment Service receives no JWT keys.
 
 ## Apply migrations
 
@@ -78,6 +79,7 @@ pnpm dev:gateway
 pnpm dev:auth
 pnpm dev:catalog
 pnpm dev:order
+pnpm dev:payment
 ```
 
 ## Verify the stack

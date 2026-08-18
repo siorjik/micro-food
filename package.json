@@ -24,6 +24,7 @@
     "dev:auth": "pnpm --filter @food/auth-service start:dev",
     "dev:catalog": "pnpm --filter @food/catalog-service start:dev",
     "dev:order": "pnpm --filter @food/order-service start:dev",
+    "dev:payment": "pnpm --filter @food/payment-service start:dev",
     "contracts:generate": "pnpm --filter @food/contracts generate",
     "contracts:build": "pnpm --filter @food/contracts build",
     "build": "pnpm -r build",

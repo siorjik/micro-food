@@ -23,9 +23,13 @@ pnpm test
 pnpm test:e2e
 ```
 
-`pnpm test` recursively runs declared package-level Jest scripts. It currently fails because Auth and Catalog declare unit-test scripts but contain no matching tests. Order Service declares no test script.
+`pnpm test` recursively runs declared package-level Jest scripts. It currently fails because Gateway, Auth, and Catalog declare unit-test scripts but contain no matching tests. Order Service declares no test script.
 
 `pnpm test:e2e` is the meaningful current integration suite.
+
+## Test-file policy
+
+Do not create new `*.spec.ts` files by default. Add spec-based tests only when the user explicitly requests them. When verification coverage is requested, prefer updating an existing appropriate test file before introducing a new test file.
 
 ## E2E architecture
 
@@ -60,12 +64,14 @@ PostgreSQL and Redis must already be reachable. The runner can create the test d
 - Registration success, invalid input, and duplicate email.
 - Login success, session creation, invalid credentials, and invalid input.
 - Catalog authentication, write authorization, and menu-item reads.
-- Authentication requirement for order creation.
+- Authentication requirement and a successful order-creation flow.
 
 ## Known gaps
 
 - No matching unit tests in Gateway, Auth, or Catalog source trees.
 - No Order Service test command or local tests.
+- No Payment Service test command or local tests.
+- Payment Service is not included in the multi-service E2E runner yet because no application invokes it.
 - No dedicated successful order-creation E2E test.
 - Refresh rotation/reuse, logout, user updates, password changes, and throttling need explicit E2E coverage.
 - No formal coverage threshold is configured.

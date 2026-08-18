@@ -56,6 +56,7 @@ Changing Compose credentials or ports does not update application `.env` files a
 - API Gateway connects to Redis for shared throttling state.
 - `@food/redis` manages the Redis client lifecycle and graceful shutdown.
 - RabbitMQ is provisioned for future messaging but is not referenced by application code.
+- Payment Service uses Stripe as an external HTTPS dependency, but no current application flow invokes it.
 
 Feature-specific Redis behavior belongs outside `@food/redis`. The package provides connection infrastructure, while Gateway owns the throttling algorithm and keys.
 
@@ -65,3 +66,4 @@ Feature-specific Redis behavior belongs outside `@food/redis`. The package provi
 - Redis is required for Gateway startup; throttling has no in-memory fallback.
 - No application health/readiness endpoints cover PostgreSQL, Redis, or RabbitMQ collectively.
 - No production container or deployment definitions are currently present.
+- Payment Service requires outbound HTTPS access to Stripe when PaymentIntent creation is invoked.

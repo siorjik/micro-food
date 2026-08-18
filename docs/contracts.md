@@ -24,6 +24,7 @@ doc_sync:
 | `auth.proto`    | `auth.v1`    | Registration, tokens, sessions, and user updates |
 | `catalog.proto` | `catalog.v1` | Categories, menu items, and menu reads           |
 | `order.proto`   | `order.v1`   | Order creation and response snapshots            |
+| `payment.proto` | `payment.v1` | Payment Service health check                     |
 
 The package also owns hand-written shared access-token validation and user-role definitions.
 
@@ -49,7 +50,7 @@ import { UserRole } from '@food/contracts/roles'
 
 Do not import from `@food/contracts/src` or `src/generated`. Those implementation paths are intentionally hidden.
 
-Available exports include the package root, `access-token`, `auth`, `catalog`, `order`, `roles`, and the three raw `.proto` files.
+Available exports include the package root, `access-token`, `auth`, `catalog`, `order`, `payment`, `roles`, and the four raw `.proto` files.
 
 ## Compatibility rules
 
