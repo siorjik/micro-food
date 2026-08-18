@@ -71,6 +71,7 @@ Feature-specific Redis behavior belongs outside `@food/redis`. The package provi
 - Database services verify connectivity during application startup and fail fast.
 - Redis is required for Gateway startup; throttling has no in-memory fallback.
 - RabbitMQ is required for Order and Payment startup, but no public health endpoint reports it.
+- RabbitMQ lifecycle logs use `🐇` for connection and publication activity, `🔁` for scheduled retries, and `☠️` for dead-lettered messages.
 - No production container or deployment definitions are currently present.
 - Payment Service requires outbound HTTPS access to Stripe when PaymentIntent creation is invoked.
 - Production ingress must expose the Gateway webhook route over HTTPS; Payment Service remains internal.

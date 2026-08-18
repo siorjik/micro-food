@@ -84,6 +84,8 @@ Both Stripe secrets are required and must remain exclusive to Payment Service. U
 
 ## Run and verify
 
+Payment lifecycle logs identify PaymentIntent creation (`💳`), verified webhook event type and ID (`📩`), RabbitMQ publication (`🐇`), and safe failure summaries (`⚠️`/`❌`). Logs may include order, Stripe event, and PaymentIntent IDs plus the authoritative amount, but never include card data, `clientSecret`, Stripe keys, webhook bodies, or signature headers.
+
 From the repository root:
 
 ```bash

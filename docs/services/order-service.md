@@ -150,6 +150,8 @@ Migration history is recorded in `orders.__drizzle_migrations`.
 
 ## Development and testing
 
+Order lifecycle logs provide a compact trace using order, Stripe event, and PaymentIntent IDs. They record order creation (`🧾`), PaymentIntent initiation/result (`💳`/`✅`), RabbitMQ receipt (`🐇`), the paid transition (`✅`), and harmless duplicate success delivery (`♻️`). They do not include bearer metadata, customer identity, or PaymentIntent client secrets.
+
 ```bash
 pnpm dev:order
 pnpm --filter @food/order-service build

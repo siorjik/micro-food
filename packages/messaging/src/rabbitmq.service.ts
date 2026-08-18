@@ -32,8 +32,8 @@ export class RabbitMqService implements OnModuleInit, OnApplicationShutdown {
     if (options.enabled === false) return
 
     this.connection = connect([options.url])
-    this.connection.on('connect', () => this.logger.log('RabbitMQ connection established'))
-    this.connection.on('disconnect', () => this.logger.warn('RabbitMQ disconnected'))
+    this.connection.on('connect', () => this.logger.log('🐇 RabbitMQ connection established'))
+    this.connection.on('disconnect', () => this.logger.warn('⚠️ RabbitMQ disconnected'))
     this.publisher = this.connection.createChannel({
       name: `${options.serviceName}-publisher`,
       setup: setupTopology
@@ -109,11 +109,11 @@ export class RabbitMqService implements OnModuleInit, OnApplicationShutdown {
       })
       channel.ack(message)
       this.logger.warn(
-        `payment.succeeded ${retryCount > MAX_RETRIES ? 'dead-lettered' : `retry ${retryCount} scheduled`}: ${errorMessage(error)}`
+        `${retryCount > MAX_RETRIES ? '☠️' : '🔁'} payment.succeeded ${retryCount > MAX_RETRIES ? 'dead-lettered' : `retry ${retryCount} scheduled`}: ${errorMessage(error)}`
       )
     } catch (publishError: unknown) {
       channel.nack(message, false, true)
-      this.logger.error(`Could not route failed message: ${errorMessage(publishError)}`)
+      this.logger.error(`❌ Could not route failed message: ${errorMessage(publishError)}`)
     }
   }
 }

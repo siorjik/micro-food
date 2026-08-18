@@ -1,4 +1,4 @@
-import { Controller } from '@nestjs/common'
+import { Controller, Logger } from '@nestjs/common'
 import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
 import {
@@ -16,6 +16,8 @@ import { StripeWebhookService } from './stripe-webhook.service'
 @Controller()
 @PaymentServiceControllerMethods()
 export class PaymentController implements PaymentServiceController {
+  private readonly logger = new Logger(PaymentController.name)
+
   constructor(
     private readonly stripePaymentService: StripePaymentService,
     private readonly stripeWebhookService: StripeWebhookService
@@ -27,6 +29,8 @@ export class PaymentController implements PaymentServiceController {
 
   async createPaymentIntent(request: CreatePaymentIntentRequest): Promise<CreatePaymentIntentResponse> {
     try {
+      this.logger.log(`💳 Creating Stripe PaymentIntent orderId=${request.orderId} amount=${request.amount}`)
+
       const paymentIntent = await this.stripePaymentService.createPaymentIntent({
         amountCents: parseMoney(request.amount),
         orderId: request.orderId,
@@ -34,8 +38,15 @@ export class PaymentController implements PaymentServiceController {
       })
 
       if (!paymentIntent.clientSecret) {
+        this.logger.error(
+          `❌ Stripe PaymentIntent has no client secret orderId=${request.orderId} paymentIntentId=${paymentIntent.id}`
+        )
         throw new RpcException({ code: status.INTERNAL, message: 'Stripe did not return a client secret' })
       }
+
+      this.logger.log(
+        `✅ Stripe PaymentIntent ready orderId=${request.orderId} paymentIntentId=${paymentIntent.id} status=${paymentIntent.status}`
+      )
 
       return {
         paymentIntentId: paymentIntent.id,
@@ -45,9 +56,11 @@ export class PaymentController implements PaymentServiceController {
     } catch (error: unknown) {
       if (error instanceof RpcException) throw error
       if (error instanceof RangeError || error instanceof TypeError) {
+        this.logger.warn(`⚠️ PaymentIntent request rejected orderId=${request.orderId}`)
         throw new RpcException({ code: status.INVALID_ARGUMENT, message: error.message })
       }
 
+      this.logger.error(`❌ Stripe PaymentIntent creation failed orderId=${request.orderId}`)
       throw new RpcException({ code: status.UNAVAILABLE, message: 'Stripe payment creation failed' })
     }
   }

@@ -39,17 +39,17 @@ export class OrderRepository {
     return order
   }
 
-  async markPaid(orderId: string, totalAmount: string): Promise<void> {
+  async markPaid(orderId: string, totalAmount: string): Promise<'paid' | 'already_paid'> {
     const [updated] = await this.db
       .update(orders)
       .set({ status: 'paid' })
       .where(and(eq(orders.id, orderId), eq(orders.status, 'pending'), eq(orders.totalAmount, totalAmount)))
       .returning({ id: orders.id })
 
-    if (updated) return
+    if (updated) return 'paid'
 
     const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1)
-    if (order?.status === 'paid' && order.totalAmount === totalAmount) return
+    if (order?.status === 'paid' && order.totalAmount === totalAmount) return 'already_paid'
 
     throw new Error(`Payment does not match a pending order: ${orderId}`)
   }

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
 import type { Order as OrderResponse, OrderPayment } from '@food/contracts/order'
@@ -12,6 +12,8 @@ const MAX_MONEY_CENTS = 99_999_999
 
 @Injectable()
 export class OrderService {
+  private readonly logger = new Logger(OrderService.name)
+
   constructor(
     private readonly catalogClient: CatalogClientService,
     private readonly orderRepository: OrderRepository,
@@ -77,6 +79,10 @@ export class OrderService {
       items
     })
 
+    this.logger.log(
+      `🧾 Order created orderId=${created.order.id} items=${created.items.length} total=${created.order.totalAmount} status=${created.order.status}`
+    )
+
     return mapOrder(created.order, created.items)
   }
 
@@ -94,7 +100,14 @@ export class OrderService {
     }
 
     parseStoredMoney(order.totalAmount)
-    return this.paymentClient.createPaymentIntent(order.id, order.totalAmount)
+    this.logger.log(`💳 Requesting PaymentIntent orderId=${order.id} total=${order.totalAmount}`)
+
+    const payment = await this.paymentClient.createPaymentIntent(order.id, order.totalAmount)
+    this.logger.log(
+      `✅ PaymentIntent ready orderId=${order.id} paymentIntentId=${payment.paymentIntentId} status=${payment.status}`
+    )
+
+    return payment
   }
 }
 
