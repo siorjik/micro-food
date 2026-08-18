@@ -13,6 +13,10 @@
   },
   "type": "module",
   "scripts": {
+    "infra:up": "docker compose up -d --wait",
+    "infra:rabbitmq:up": "docker compose up -d --wait rabbitmq",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f",
     "dev": "pnpm -r --parallel --if-present run start:dev",
     "start": "pnpm -r --parallel --if-present run start",
     "start:prod": "pnpm -r --parallel --if-present run start:prod",

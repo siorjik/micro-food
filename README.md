@@ -49,8 +49,7 @@ Authenticated HTTP client
 
 - Node.js 24 or newer
 - pnpm 11.20.0
-- PostgreSQL
-- Redis
+- Docker with Docker Compose (for PostgreSQL, Redis, and RabbitMQ)
 
 Enable the package manager declared by the project and install dependencies:
 
@@ -84,7 +83,7 @@ Create `apps/auth-service/.env`:
 
 ```dotenv
 AUTH_GRPC_URL=0.0.0.0:5051
-DATABASE_URL=postgresql://localhost:5432/micro-food
+DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
 JWT_ACCESS_PRIVATE=<base64-encoded-P-256-private-key>
 JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 ACCESS_TOKEN_TTL_SECONDS=900
@@ -97,7 +96,7 @@ Create `apps/catalog-service/.env` using the same PostgreSQL database as the aut
 
 ```dotenv
 CATALOG_GRPC_URL=0.0.0.0:5052
-DATABASE_URL=postgresql://localhost:5432/micro-food
+DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
 JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
@@ -108,7 +107,7 @@ Create `apps/order-service/.env` using the same PostgreSQL database as the auth 
 ```dotenv
 ORDER_GRPC_URL=0.0.0.0:5053
 CATALOG_GRPC_URL=localhost:5052
-DATABASE_URL=postgresql://localhost:5432/micro-food
+DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
 JWT_ACCESS_PUBLIC=<base64-encoded-P-256-public-key>
 JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
@@ -176,6 +175,43 @@ Expected response:
   "status": "ok"
 }
 ```
+
+### Local infrastructure
+
+The root Compose stack provides PostgreSQL, Redis, and RabbitMQ on a shared `micro_food` network. Start all infrastructure from the repository root:
+
+```bash
+pnpm infra:up
+```
+
+Start only RabbitMQ when the other infrastructure is already available locally:
+
+```bash
+pnpm infra:rabbitmq:up
+```
+
+| Service    | Host connection                                                | Container connection                                          |
+| ---------- | -------------------------------------------------------------- | ------------------------------------------------------------- |
+| PostgreSQL | `postgresql://micro_food:micro_food@localhost:5432/micro_food` | `postgresql://micro_food:micro_food@postgres:5432/micro_food` |
+| Redis      | `redis://localhost:6379`                                       | `redis://redis:6379`                                          |
+| RabbitMQ   | `amqp://micro_food:micro_food@localhost:5672`                  | `amqp://micro_food:micro_food@rabbitmq:5672`                  |
+
+The RabbitMQ management UI is available at [http://localhost:15672](http://localhost:15672) with username `micro_food` and password `micro_food`. Ports bind only to localhost, while future application containers can join the `micro_food` network and use the container connection addresses above.
+
+Compose defaults are documented in the root `.env.example`. Copy it to the root `.env` only when you need to override images, credentials, ports, or the network name:
+
+```bash
+cp .env.example .env
+```
+
+Follow infrastructure logs or stop the stack without deleting persisted data:
+
+```bash
+pnpm infra:logs
+pnpm infra:down
+```
+
+PostgreSQL, Redis, and RabbitMQ data is retained in named volumes. Run `docker compose down --volumes` only when you intentionally want to delete all local infrastructure data.
 
 Register a customer:
 
