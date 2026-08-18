@@ -8,6 +8,7 @@ import { CatalogClientService } from './catalog-client.service'
 import { GrpcJwtAuthGuard } from './grpc-jwt-auth.guard'
 import { CATALOG_GRPC_CLIENT, PAYMENT_GRPC_CLIENT } from './order.constants'
 import { OrderController } from './order.controller'
+import { OrderPaidPublisher } from './order-paid.publisher'
 import { OrderService } from './order.service'
 import { PaymentClientService } from './payment-client.service'
 import { PaymentSucceededConsumer } from './payment-succeeded.consumer'
@@ -42,6 +43,7 @@ import { PaymentSucceededConsumer } from './payment-succeeded.consumer'
     OrderRepository,
     CatalogClientService,
     PaymentClientService,
+    OrderPaidPublisher,
     PaymentSucceededConsumer,
     GrpcJwtAuthGuard
   ]

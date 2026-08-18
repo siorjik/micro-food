@@ -55,17 +55,21 @@ API Gateway -----> Auth Service
 API Gateway -----> Redis (rate limits)
 
 Kitchen Service -----> kitchen schema
+       |
+       +-----------> BullMQ / Redis (simulated preparation delays)
 
 Order Service -----> Payment Service -----> Stripe API
 
 Stripe webhook -----> API Gateway -----> Payment Service -----> RabbitMQ -----> Order Service
+                                                                                 |
+                                                                                 +-----> RabbitMQ -----> Kitchen Service
 ```
 
 All services currently share one PostgreSQL database server and database, but schema ownership is exclusive. Services must not query another service's schema directly. Order Service obtains catalog data through gRPC and stores checkout snapshots rather than joining Catalog tables.
 
 Payment Service owns the Stripe SDK, API secret key, and webhook signing secret. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature before Gateway acknowledges the delivery.
 
-Kitchen Service owns persisted kitchen tickets in its exclusive `kitchen` schema and exposes `kitchen.v1.KitchenService.Check`. It currently has no Gateway route or broker topology, and it does not query Order data directly. RPCs or events that create and transition tickets remain absent until their cross-service contracts are defined.
+Kitchen Service owns persisted kitchen tickets in its exclusive `kitchen` schema and exposes `kitchen.v1.KitchenService.Check`. It consumes `order.paid.v1`, creates one queued ticket per order, and uses delayed BullMQ jobs to simulate preparation. It has no Gateway route and does not query Order data directly.
 
 For payment initiation, Gateway sends the authenticated order ID to Order Service. Order verifies ownership and pending status, reads its authoritative stored total, and calls Payment Service synchronously over gRPC. Payment applies its configured Stripe currency, creates or retrieves the PaymentIntent with the stable `order:<id>:payment-intent:v1` Stripe idempotency key, and returns the `client_secret` through Order and Gateway to the client.
 
@@ -90,12 +94,14 @@ Stripe webhooks do not use customer JWT authentication. Gateway preserves the ra
 - Payment Service remains stateless; Stripe owns PaymentIntent state and Order owns the order state.
 - Kitchen ticket records are local preparation projections; `order_id` is an external identity reference without a cross-schema foreign key.
 - RabbitMQ carries `payment.succeeded.v1` from Payment to Order with three delayed retries and a dead-letter queue.
+- After the paid transition, Order publishes deterministic `order.paid.v1`; Kitchen owns its consumer queue and creates tickets idempotently through a unique `order_id`.
+- BullMQ carries only Kitchen-local delayed simulation jobs. Conditional database updates keep PostgreSQL authoritative and make repeated jobs harmless.
 - Payment owns the event publisher. Order owns its queue name, binding, retry policy, parser selection, and domain handler; the shared package does not hardcode either service's topology.
 - Order updates only a pending order whose stored total matches the verified Stripe payment amount. Repeated success deliveries leave an already-paid matching order unchanged.
 
 ## Synchronous failure behavior
 
-Gateway maps known gRPC errors to HTTP responses. Order creation depends synchronously on Catalog. Payment initiation depends synchronously on Order, Payment, and Stripe; the stable Stripe idempotency key makes a retried request return the same PaymentIntent. Stripe webhook acknowledgement waits for Payment signature verification and RabbitMQ publisher confirmation. Order consumer failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`.
+Gateway maps known gRPC errors to HTTP responses. Order creation depends synchronously on Catalog. Payment initiation depends synchronously on Order, Payment, and Stripe; the stable Stripe idempotency key makes a retried request return the same PaymentIntent. Stripe webhook acknowledgement waits for Payment signature verification and RabbitMQ publisher confirmation. Order consumer failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Order acknowledges payment success only after publishing `order.paid.v1`; Kitchen ticket-ingestion failures similarly retry and then move to `kitchen.order-paid.v1.dead`. BullMQ retries simulation jobs three times with exponential backoff.
 
 ## Extension rules
 

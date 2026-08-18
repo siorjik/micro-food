@@ -31,6 +31,7 @@ HTTP client
 Kitchen Service -> kitchen PostgreSQL schema
 
 Stripe webhook -> API Gateway -> Payment Service -> RabbitMQ -> Order Service
+Order Service -> RabbitMQ -> Kitchen Service -> BullMQ/Redis delayed simulation
 
 API Gateway -> Redis throttling
 ```

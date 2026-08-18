@@ -8,5 +8,6 @@ allowBuilds:
   argon2: true
   esbuild: true
   grpc-tools: true
+  msgpackr-extract: false
   protobufjs: true
   unrs-resolver: true

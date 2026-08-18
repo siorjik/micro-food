@@ -8,6 +8,13 @@
       "when": 1787067007175,
       "tag": "0000_create-kitchen-tickets",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1787070419954,
+      "tag": "0001_make-order-id-unique",
+      "breakpoints": true
     }
   ]
 }

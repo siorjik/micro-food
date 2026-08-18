@@ -33,6 +33,7 @@ Order Service owns order creation, persistence, and order status. It calls Catal
 - Insert the order and all items in one PostgreSQL transaction.
 - Verify order ownership and pending status before requesting a PaymentIntent with the stored total.
 - Consume `payment.succeeded.v1` and idempotently change a matching pending order to `paid`.
+- Publish `order.paid.v1` after accepting either a new or repeated matching payment-success event.
 
 Clients cannot provide a customer ID, price, total, status, or snapshot value.
 
@@ -111,9 +112,12 @@ payment.succeeded.v1
   -> require the event amount to match the stored order total
   -> update pending to paid
   -> accept a repeated matching event when the order is already paid
+  -> publish order.paid.v1 with a deterministic event ID
 ```
 
 Order never trusts a client-supplied amount. Monetary values cross gRPC and RabbitMQ boundaries as two-decimal strings and are converted to integer cents inside Payment for Stripe. PaymentIntent creation uses Stripe's stable `order:<id>:payment-intent:v1` idempotency key, so retried requests resolve to the same intent. Order owns the `order.payment-succeeded.v1` queue, its `payment.succeeded.v1` binding, and its three-retry/five-second-delay policy; the shared messaging consumer applies that configuration and routes exhausted messages to `order.payment-succeeded.v1.dead`.
+
+Order publishes `order.paid.v1` only after its database accepts the payment. Publication is awaited before the incoming payment message is acknowledged. If publication fails, RabbitMQ redelivers the payment event; Order accepts the already-paid state and republishes the same deterministic `order:<order-id>:paid:v1` event. Downstream consumers must still be idempotent because a crash after publisher confirmation but before acknowledgement can produce a duplicate.
 
 ```bash
 pnpm --filter @food/order-service db:generate <migration-name>
@@ -150,7 +154,7 @@ Migration history is recorded in `orders.__drizzle_migrations`.
 
 ## Development and testing
 
-Order lifecycle logs provide a compact trace using order, Stripe event, and PaymentIntent IDs. They record order creation (`🧾`), PaymentIntent initiation/result (`💳`/`✅`), RabbitMQ receipt (`🐇`), the paid transition (`✅`), and harmless duplicate success delivery (`♻️`). They do not include bearer metadata, customer identity, or PaymentIntent client secrets.
+Order lifecycle logs provide a compact trace using order, Stripe event, and PaymentIntent IDs. They record order creation (`🧾`), PaymentIntent initiation/result (`💳`/`✅`), RabbitMQ receipt/publication (`🐇`), the paid transition (`✅`), and harmless duplicate success delivery (`♻️`). They do not include bearer metadata, customer identity, or PaymentIntent client secrets.
 
 ```bash
 pnpm dev:order

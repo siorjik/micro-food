@@ -67,7 +67,7 @@ Do not edit an already-applied migration to represent a new change. Add a new mi
 - Catalog seed inserts categories and items in one transaction.
 - Order creation inserts the order and all order items in one transaction.
 - Order payment reconciliation conditionally changes only a matching `pending` order to `paid`; a repeated matching success is accepted without another transition.
-- Kitchen tickets default to `queued`; `started_at` and `ready_at` remain nullable until the corresponding lifecycle transition occurs.
+- Kitchen tickets default to `queued`; a unique `order_id` makes RabbitMQ redelivery idempotent. BullMQ simulation jobs conditionally populate `started_at` and `ready_at` during lifecycle transitions.
 - Database checks reinforce normalized auth values, valid names, non-negative prices, positive quantities, and valid session timestamps.
 - Update triggers maintain `updated_at` columns.
 

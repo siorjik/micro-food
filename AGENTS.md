@@ -184,6 +184,8 @@ pnpm --filter @food/kitchen-service db:migrate
 - Redis is required for Gateway startup; there is no in-memory throttling fallback.
 - Order requests PaymentIntent creation synchronously over gRPC using the authoritative stored order total.
 - Payment publishes verified `payment.succeeded.v1` events; Order consumes them idempotently and changes matching pending orders to paid.
+- After accepting payment, Order publishes `order.paid.v1`; Kitchen consumes it idempotently and creates one queued ticket per order.
+- Kitchen uses BullMQ delayed jobs to simulate `queued` to `preparing` to `ready` transitions. PostgreSQL remains authoritative for ticket state.
 - Producers own event publication; consumers own their queue names, bindings, retry policy, and domain handling.
 - Preserve the stable Stripe idempotency key, RabbitMQ publisher confirms, bounded consumer retries, and the order payment dead-letter queue.
 

@@ -1,3 +1,4 @@
+export * from './order-paid.event.js'
 export * from './payment-succeeded.event.js'
 export * from './rabbitmq.module.js'
 export { RabbitMqConsumer, type RabbitMqSubscription } from './rabbitmq.consumer.js'
