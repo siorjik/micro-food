@@ -180,9 +180,9 @@ pnpm --filter @food/order-service db:migrate
 - API Gateway currently uses Redis for shared throttling state.
 - Keep feature-specific Redis algorithms outside the generic `@food/redis` connection package.
 - Redis is required for Gateway startup; there is no in-memory throttling fallback.
-- Order publishes `order.created.v1`; Payment consumes it with a stable Stripe idempotency key.
-- Preserve publisher confirms, bounded consumer retries, and the payment dead-letter queue.
-- The current Order publish happens after its database transaction; do not describe it as a transactional outbox.
+- Order requests PaymentIntent creation synchronously over gRPC using the authoritative stored order total.
+- Payment publishes verified `payment.succeeded.v1` events; Order consumes them idempotently and changes matching pending orders to paid.
+- Preserve the stable Stripe idempotency key, RabbitMQ publisher confirms, bounded consumer retries, and the order payment dead-letter queue.
 
 ## Testing and verification
 

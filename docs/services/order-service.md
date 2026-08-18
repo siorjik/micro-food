@@ -20,7 +20,7 @@ doc_sync:
 
 # Order Service
 
-Order Service owns order creation and persistence. It calls Catalog during checkout and publishes created orders to Payment through RabbitMQ.
+Order Service owns order creation, persistence, and order status. It calls Catalog during checkout, calls Payment synchronously to initiate payment, and consumes verified payment-success events from RabbitMQ.
 
 ## Responsibilities
 
@@ -31,7 +31,8 @@ Order Service owns order creation and persistence. It calls Catalog during check
 - Calculate item totals and the order total without floating-point arithmetic.
 - Snapshot item names and prices at checkout time.
 - Insert the order and all items in one PostgreSQL transaction.
-- Publish `order.created.v1` after the transaction receives RabbitMQ confirmation.
+- Verify order ownership and pending status before requesting a PaymentIntent with the stored total.
+- Consume `payment.succeeded.v1` and idempotently change a matching pending order to `paid`.
 
 Clients cannot provide a customer ID, price, total, status, or snapshot value.
 
@@ -39,11 +40,12 @@ Clients cannot provide a customer ID, price, total, status, or snapshot value.
 
 The source contract is `packages/contracts/proto/order.proto` in package `order.v1`.
 
-| RPC           | Authentication  | Purpose                                                    |
-| ------------- | --------------- | ---------------------------------------------------------- |
-| `CreateOrder` | Bearer metadata | Validates current catalog data and creates a pending order |
+| RPC                  | Authentication  | Purpose                                                    |
+| -------------------- | --------------- | ---------------------------------------------------------- |
+| `CreateOrder`        | Bearer metadata | Validates current catalog data and creates a pending order |
+| `CreateOrderPayment` | Bearer metadata | Starts payment using the owned order's authoritative total |
 
-The service currently exposes no order reads, status transitions, cancellation, payment, or kitchen workflow RPCs.
+The service currently exposes no order reads, cancellation, or kitchen workflow RPCs.
 
 ## Creation flow
 
@@ -57,7 +59,6 @@ CreateOrder request
   -> calculate totals in integer cents
   -> snapshot name and unit price
   -> insert order and items in one transaction
-  -> publish order ID and authoritative total
   -> return pending order
 ```
 
@@ -69,7 +70,7 @@ The original bearer metadata is forwarded to Catalog Service, which independentl
 - Each `menu_item_id` must be a UUID and may appear only once.
 - Quantity must be an integer from 1 through 100.
 - Catalog prices must use the supported non-negative decimal format.
-- Item and order totals cannot exceed `9,999,999,999` cents (`99,999,999.99`).
+- The order total must be positive and cannot exceed `99,999,999` cents (`999,999.99`), the supported Stripe PaymentIntent limit.
 
 Prices are parsed into integer cents, multiplied and summed as safe integers, then formatted back into two-decimal strings. Do not replace this with JavaScript floating-point calculations.
 
@@ -93,7 +94,26 @@ Order Service owns the `orders` schema.
 | `orders.orders`      | `id`, `customer_id`, `status`, `total_amount`, timestamps | New orders default to `pending` |
 | `orders.order_items` | order/menu IDs, snapshots, quantity, total price          | Deleted with the owning order   |
 
-Defined order statuses are `pending`, `paid`, `preparing`, `ready`, and `cancelled`, although only initial `pending` creation is implemented. Customer, order, and menu-item lookup indexes support future reads. There is intentionally no cross-schema foreign key to Auth or Catalog.
+Defined order statuses are `pending`, `paid`, `preparing`, `ready`, and `cancelled`. New orders start as `pending`; a matching verified payment-success event implements the `pending` to `paid` transition. Customer, order, and menu-item lookup indexes support future reads. There is intentionally no cross-schema foreign key to Auth, Catalog, or Payment.
+
+## Payment flow
+
+```text
+CreateOrderPayment request
+  -> verify ES256 access token
+  -> find the order by ID and authenticated customer ID
+  -> require pending status
+  -> validate and send the stored decimal total
+  -> PaymentService.CreatePaymentIntent over gRPC
+  -> return paymentIntentId, clientSecret, and Stripe status
+
+payment.succeeded.v1
+  -> require the event amount to match the stored order total
+  -> update pending to paid
+  -> accept a repeated matching event when the order is already paid
+```
+
+Order never trusts a client-supplied amount. Monetary values cross gRPC and RabbitMQ boundaries as two-decimal strings and are converted to integer cents inside Payment for Stripe. PaymentIntent creation uses Stripe's stable `order:<id>:payment-intent:v1` idempotency key, so retried requests resolve to the same intent. Consumer failures retry three times after five-second delays before RabbitMQ routes them to `order.payment-succeeded.v1.dead`.
 
 ```bash
 pnpm --filter @food/order-service db:generate <migration-name>
@@ -110,8 +130,10 @@ Migration history is recorded in `orders.__drizzle_migrations`.
 | Invalid shape, duplicate item, price, or total | `INVALID_ARGUMENT`    |
 | Missing or invalid token                       | `UNAUTHENTICATED`     |
 | Missing catalog item                           | `NOT_FOUND`           |
+| Order absent or not owned by customer          | `NOT_FOUND`           |
 | Unavailable catalog item                       | `FAILED_PRECONDITION` |
-| Catalog unavailable or unknown client error    | `UNAVAILABLE`         |
+| Order is not pending                           | `FAILED_PRECONDITION` |
+| Catalog, Payment, or Stripe unavailable        | `UNAVAILABLE`         |
 
 ## Configuration
 
@@ -119,6 +141,7 @@ Migration history is recorded in `orders.__drizzle_migrations`.
 | ------------------- | -------- | ----------------- | ------------------------------- |
 | `ORDER_GRPC_URL`    | No       | `0.0.0.0:5053`    | gRPC listen address             |
 | `CATALOG_GRPC_URL`  | No       | `localhost:5052`  | Catalog Service client address  |
+| `PAYMENT_GRPC_URL`  | No       | `localhost:5054`  | Payment Service client address  |
 | `DATABASE_URL`      | Yes      | —                 | PostgreSQL connection URL       |
 | `RABBITMQ_URL`      | No       | local Compose URL | RabbitMQ connection URL         |
 | `JWT_ACCESS_PUBLIC` | Yes      | —                 | Base64-encoded P-256 public key |
@@ -132,15 +155,13 @@ pnpm dev:order
 pnpm --filter @food/order-service build
 ```
 
-Order Service currently has no package-level test script or local test files. The Gateway catalog E2E suite verifies that order requests require authentication, but there is no dedicated successful order-creation E2E suite yet.
-
-The RabbitMQ publish occurs after the database transaction. If confirmation fails, the RPC fails even though the order is already stored; a transactional outbox is intentionally outside this initial messaging package.
+Order Service currently has no package-level test script or local test files. The Gateway catalog E2E suite verifies that order requests require authentication, but there is no dedicated successful order-payment E2E suite yet.
 
 ## Source map
 
 ```text
 apps/order-service/
-├── src/order/            # RPC, checkout logic, JWT guard, and Catalog client
+├── src/order/            # RPC, checkout/payment logic, clients, JWT guard, and RabbitMQ consumer
 ├── src/db/               # Drizzle connection and Orders schema
 ├── src/repositories/     # Transactional order persistence
 └── drizzle/              # SQL migrations and metadata

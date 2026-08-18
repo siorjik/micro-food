@@ -1,7 +1,7 @@
 import { Controller, UseGuards } from '@nestjs/common'
 import { status, type Metadata } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
-import type { Order, OrderServiceController } from '@food/contracts/order'
+import type { CreateOrderPaymentRequest, Order, OrderPayment, OrderServiceController } from '@food/contracts/order'
 import { OrderServiceControllerMethods } from '@food/contracts/order'
 import { CreateOrderDto } from './dto/create-order.dto'
 import { AUTHENTICATED_USER_ID_METADATA, AUTHORIZATION_METADATA } from './grpc-auth.constants'
@@ -19,6 +19,13 @@ export class OrderController implements OrderServiceController {
       getMetadataString(metadata, AUTHENTICATED_USER_ID_METADATA),
       request,
       getMetadataString(metadata, AUTHORIZATION_METADATA)
+    )
+  }
+
+  createOrderPayment(request: CreateOrderPaymentRequest, metadata?: Metadata): Promise<OrderPayment> {
+    return this.orderService.createOrderPayment(
+      getMetadataString(metadata, AUTHENTICATED_USER_ID_METADATA),
+      request.orderId
     )
   }
 }

@@ -20,6 +20,16 @@ export interface CreateOrderItemRequest {
   quantity: number;
 }
 
+export interface CreateOrderPaymentRequest {
+  orderId: string;
+}
+
+export interface OrderPayment {
+  paymentIntentId: string;
+  clientSecret: string;
+  status: string;
+}
+
 export interface Order {
   id: string;
   customerId: string;
@@ -43,15 +53,22 @@ export const ORDER_V1_PACKAGE_NAME = "order.v1";
 
 export interface OrderServiceClient {
   createOrder(request: CreateOrderRequest, metadata?: Metadata): Observable<Order>;
+
+  createOrderPayment(request: CreateOrderPaymentRequest, metadata?: Metadata): Observable<OrderPayment>;
 }
 
 export interface OrderServiceController {
   createOrder(request: CreateOrderRequest, metadata?: Metadata): Promise<Order> | Observable<Order> | Order;
+
+  createOrderPayment(
+    request: CreateOrderPaymentRequest,
+    metadata?: Metadata,
+  ): Promise<OrderPayment> | Observable<OrderPayment> | OrderPayment;
 }
 
 export function OrderServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["createOrder"];
+    const grpcMethods: string[] = ["createOrder", "createOrderPayment"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("OrderService", method)(constructor.prototype[method], method, descriptor);

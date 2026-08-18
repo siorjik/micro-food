@@ -63,6 +63,7 @@ Do not edit an already-applied migration to represent a new change. Add a new mi
 - Auth refresh rotation performs a conditional hash replacement to prevent competing reuse.
 - Catalog seed inserts categories and items in one transaction.
 - Order creation inserts the order and all order items in one transaction.
+- Order payment reconciliation conditionally changes only a matching `pending` order to `paid`; a repeated matching success is accepted without another transition.
 - Database checks reinforce normalized auth values, valid names, non-negative prices, positive quantities, and valid session timestamps.
 - Update triggers maintain `updated_at` columns.
 

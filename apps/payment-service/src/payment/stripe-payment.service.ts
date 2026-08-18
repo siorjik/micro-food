@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import type Stripe from 'stripe'
 import { STRIPE_CLIENT, type StripeClient } from './stripe.provider'
 
@@ -7,7 +8,6 @@ const CURRENCY_PATTERN = /^[a-z]{3}$/
 
 export interface CreatePaymentIntentInput {
   amountCents: number
-  currency: string
   orderId: string
   idempotencyKey: string
 }
@@ -22,7 +22,18 @@ export interface CreatedPaymentIntent {
 
 @Injectable()
 export class StripePaymentService {
-  constructor(@Inject(STRIPE_CLIENT) private readonly stripe: StripeClient) {}
+  private readonly currency: string
+
+  constructor(
+    @Inject(STRIPE_CLIENT) private readonly stripe: StripeClient,
+    configService: ConfigService
+  ) {
+    this.currency = configService.get<string>('STRIPE_CURRENCY', 'usd').trim()
+
+    if (!CURRENCY_PATTERN.test(this.currency)) {
+      throw new Error('STRIPE_CURRENCY must be a lowercase three-letter currency code')
+    }
+  }
 
   async createPaymentIntent(input: CreatePaymentIntentInput): Promise<CreatedPaymentIntent> {
     validateInput(input)
@@ -30,7 +41,7 @@ export class StripePaymentService {
     const paymentIntent = await this.stripe.paymentIntents.create(
       {
         amount: input.amountCents,
-        currency: input.currency,
+        currency: this.currency,
         automatic_payment_methods: { enabled: true },
         metadata: { order_id: input.orderId }
       },
@@ -50,10 +61,6 @@ export class StripePaymentService {
 function validateInput(input: CreatePaymentIntentInput): void {
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0 || input.amountCents > MAX_STRIPE_AMOUNT) {
     throw new RangeError(`amountCents must be an integer between 1 and ${MAX_STRIPE_AMOUNT}`)
-  }
-
-  if (!CURRENCY_PATTERN.test(input.currency)) {
-    throw new TypeError('currency must be a lowercase three-letter ISO code')
   }
 
   if (!input.orderId.trim()) {

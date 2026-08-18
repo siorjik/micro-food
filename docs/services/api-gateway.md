@@ -54,7 +54,7 @@ The Gateway does not:
 | ----------------- | ---------------------- | ------------------------------------------------------------------------- |
 | Auth Service      | `localhost:5051`       | Registration, login, refresh sessions, logout, and user updates           |
 | Catalog Service   | `localhost:5052`       | Categories, menu items, and menu reads                                    |
-| Order Service     | `localhost:5053`       | Order creation                                                            |
+| Order Service     | `localhost:5053`       | Order creation and payment initiation                                     |
 | Payment Service   | `localhost:5054`       | Stripe webhook signature verification                                     |
 | Redis             | No application default | Shared throttling counters and blocks                                     |
 | `@food/contracts` | Workspace package      | Protobuf files, generated gRPC types, roles, and token payload validation |
@@ -119,11 +119,14 @@ Every catalog route requires a bearer token.
 
 ### Orders
 
-| Method | Route            | Authentication | Description                                              |
-| ------ | ---------------- | -------------- | -------------------------------------------------------- |
-| `POST` | `/api/v1/orders` | Bearer token   | Creates an order containing 1–100 requested item entries |
+| Method | Route                             | Authentication | Description                                                    |
+| ------ | --------------------------------- | -------------- | -------------------------------------------------------------- |
+| `POST` | `/api/v1/orders`                  | Bearer token   | Creates an order containing 1–100 requested item entries       |
+| `POST` | `/api/v1/orders/:orderId/payment` | Bearer token   | Returns the pending order's Stripe PaymentIntent client secret |
 
 Each requested order item requires a menu-item UUID and an integer quantity from 1 through 100. Prices and customer IDs are not accepted from the client.
+
+Payment initiation accepts only the order UUID. Order Service independently verifies the bearer token, ownership, pending status, and authoritative stored total before it asks Payment Service to create the PaymentIntent. The response contains `paymentIntentId`, `clientSecret`, and the current Stripe status; the client secret must only be used by the authenticated client to confirm that payment through Stripe.js.
 
 ### Provider callbacks
 
@@ -131,7 +134,7 @@ Each requested order item requires a menu-item UUID and an integer quantity from
 | ------ | --------------------------------- | ---------------------------- | ------------------------------------------------ |
 | `POST` | `/api/v1/payments/stripe/webhook` | Stripe signature, downstream | Forwards the raw Stripe event to Payment Service |
 
-The route returns `200` only after Payment Service verifies the signature. A missing or invalid payload or signature returns `400`; Payment Service unavailability returns `503` so Stripe can retry. The response is `{ "received": true }` for a verified event.
+The route returns `200` only after Payment Service verifies the signature and publishes any managed payment-success event to RabbitMQ. A missing or invalid payload or signature returns `400`; Payment Service or RabbitMQ unavailability returns `503` so Stripe can retry. The response is `{ "received": true }` for a verified event.
 
 ## Request validation
 

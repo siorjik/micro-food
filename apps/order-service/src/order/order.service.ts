@@ -1,22 +1,21 @@
 import { Injectable } from '@nestjs/common'
 import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
-import type { Order as OrderResponse } from '@food/contracts/order'
-import { randomUUID } from 'node:crypto'
-import { RabbitMqService } from '@food/messaging'
+import type { Order as OrderResponse, OrderPayment } from '@food/contracts/order'
 import type { Order as OrderRecord, OrderItem as OrderItemRecord } from '../db/schema'
 import { OrderRepository } from '../repositories/order.repository'
 import { CatalogClientService } from './catalog-client.service'
 import { CreateOrderDto } from './dto/create-order.dto'
+import { PaymentClientService } from './payment-client.service'
 
-const MAX_MONEY_CENTS = 9_999_999_999
+const MAX_MONEY_CENTS = 99_999_999
 
 @Injectable()
 export class OrderService {
   constructor(
     private readonly catalogClient: CatalogClientService,
     private readonly orderRepository: OrderRepository,
-    private readonly rabbitMq: RabbitMqService
+    private readonly paymentClient: PaymentClientService
   ) {}
 
   async createOrder(customerId: string, request: CreateOrderDto, authorization: string): Promise<OrderResponse> {
@@ -69,19 +68,33 @@ export class OrderService {
       }
     })
 
+    if (totalAmountCents <= 0) {
+      invalidArgument('Order total must be greater than zero')
+    }
+
     const created = await this.orderRepository.create({
       order: { customerId, totalAmount: formatMoney(totalAmountCents) },
       items
     })
 
-    await this.rabbitMq.publishOrderCreated({
-      eventId: randomUUID(),
-      occurredAt: new Date().toISOString(),
-      orderId: created.order.id,
-      amount: created.order.totalAmount
-    })
-
     return mapOrder(created.order, created.items)
+  }
+
+  async createOrderPayment(customerId: string, orderId: string): Promise<OrderPayment> {
+    if (!isUuid(orderId)) invalidArgument('Order ID must be a UUID')
+
+    const order = await this.orderRepository.findByIdAndCustomerId(orderId, customerId)
+
+    if (!order) {
+      throw new RpcException({ code: status.NOT_FOUND, message: 'Order not found' })
+    }
+
+    if (order.status !== 'pending') {
+      throw new RpcException({ code: status.FAILED_PRECONDITION, message: 'Only pending orders can be paid' })
+    }
+
+    parseStoredMoney(order.totalAmount)
+    return this.paymentClient.createPaymentIntent(order.id, order.totalAmount)
   }
 }
 
@@ -111,6 +124,22 @@ function parseMoney(value: string): number {
 
 function formatMoney(cents: number): string {
   return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
+}
+
+function parseStoredMoney(value: string): number {
+  const match = /^(0|[1-9]\d{0,7})\.(\d{2})$/.exec(value)
+  if (!match) invalidArgument('Order has an invalid total amount')
+
+  const cents = Number(match[1]) * 100 + Number(match[2])
+  if (!Number.isSafeInteger(cents) || cents <= 0 || cents > MAX_MONEY_CENTS) {
+    invalidArgument('Order has an unsupported total amount')
+  }
+
+  return cents
+}
+
+function isUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
 }
 
 function mapOrder(order: OrderRecord, items: OrderItemRecord[]): OrderResponse {

@@ -19,6 +19,17 @@ export interface CheckResponse {
   status: string;
 }
 
+export interface CreatePaymentIntentRequest {
+  orderId: string;
+  amount: string;
+}
+
+export interface CreatePaymentIntentResponse {
+  paymentIntentId: string;
+  clientSecret: string;
+  status: string;
+}
+
 export interface HandleStripeWebhookRequest {
   payload: Uint8Array;
   signature: string;
@@ -33,6 +44,11 @@ export const PAYMENT_V1_PACKAGE_NAME = "payment.v1";
 export interface PaymentServiceClient {
   check(request: CheckRequest, metadata?: Metadata): Observable<CheckResponse>;
 
+  createPaymentIntent(
+    request: CreatePaymentIntentRequest,
+    metadata?: Metadata,
+  ): Observable<CreatePaymentIntentResponse>;
+
   handleStripeWebhook(
     request: HandleStripeWebhookRequest,
     metadata?: Metadata,
@@ -42,6 +58,11 @@ export interface PaymentServiceClient {
 export interface PaymentServiceController {
   check(request: CheckRequest, metadata?: Metadata): Promise<CheckResponse> | Observable<CheckResponse> | CheckResponse;
 
+  createPaymentIntent(
+    request: CreatePaymentIntentRequest,
+    metadata?: Metadata,
+  ): Promise<CreatePaymentIntentResponse> | Observable<CreatePaymentIntentResponse> | CreatePaymentIntentResponse;
+
   handleStripeWebhook(
     request: HandleStripeWebhookRequest,
     metadata?: Metadata,
@@ -50,7 +71,7 @@ export interface PaymentServiceController {
 
 export function PaymentServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["check", "handleStripeWebhook"];
+    const grpcMethods: string[] = ["check", "createPaymentIntent", "handleStripeWebhook"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("PaymentService", method)(constructor.prototype[method], method, descriptor);

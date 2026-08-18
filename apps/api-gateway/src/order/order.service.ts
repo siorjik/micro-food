@@ -13,7 +13,7 @@ import {
 import { Metadata, status } from '@grpc/grpc-js'
 import type { ClientGrpc } from '@nestjs/microservices'
 import { catchError, type Observable, throwError } from 'rxjs'
-import type { CreateOrderRequest, Order, OrderServiceClient } from '@food/contracts/order'
+import type { CreateOrderRequest, Order, OrderPayment, OrderServiceClient } from '@food/contracts/order'
 import { ORDER_SERVICE_NAME } from '@food/contracts/order'
 import { ORDER_GRPC_CLIENT } from './order.constants'
 
@@ -33,6 +33,15 @@ export class OrderService implements OnModuleInit {
 
     return this.orderClient
       .createOrder(request, metadata)
+      .pipe(catchError((error: unknown) => throwError(() => mapGrpcError(error))))
+  }
+
+  createOrderPayment(orderId: string, authorization: string): Observable<OrderPayment> {
+    const metadata = new Metadata()
+    metadata.set('authorization', authorization)
+
+    return this.orderClient
+      .createOrderPayment({ orderId }, metadata)
       .pipe(catchError((error: unknown) => throwError(() => mapGrpcError(error))))
   }
 }

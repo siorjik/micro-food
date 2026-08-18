@@ -63,7 +63,9 @@ JWT_AUDIENCE=micro-food-api
 ```dotenv
 ORDER_GRPC_URL=0.0.0.0:5053
 CATALOG_GRPC_URL=localhost:5052
+PAYMENT_GRPC_URL=localhost:5054
 DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
+RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
 JWT_ACCESS_PUBLIC=<base64-public-key>
 JWT_ISSUER=micro-food-auth
 JWT_AUDIENCE=micro-food-api
@@ -87,7 +89,7 @@ STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
 | `AUTH_GRPC_URL`              | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
 | `CATALOG_GRPC_URL`           | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
 | `ORDER_GRPC_URL`             | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
-| `PAYMENT_GRPC_URL`           | Gateway client / Payment listener            | No       | Context-specific `localhost:5054` / `0.0.0.0:5054` |
+| `PAYMENT_GRPC_URL`           | Gateway and Order clients / Payment listener | No       | Context-specific `localhost:5054` / `0.0.0.0:5054` |
 | `DATABASE_URL`               | Auth, Catalog, Order                         | Yes      | —                                                  |
 | `RABBITMQ_URL`               | Order, Payment                               | No       | `amqp://micro_food:micro_food@localhost:5672`      |
 | `REDIS_URL`                  | Gateway                                      | Yes      | —                                                  |
@@ -119,4 +121,4 @@ Use `localhost` addresses when applications run directly on the development mach
 
 Use a Stripe test-mode API key and the signing secret for the exact local or Dashboard webhook endpoint during development. Both secrets belong only in Payment Service and must never be exposed to clients, other services, logs, or committed environment files. Stripe CLI and Dashboard endpoints use different signing secrets.
 
-`STRIPE_CURRENCY` must be a lowercase three-letter currency code and is owned by Payment Service; it is not included in Order messages. Order and Payment disable RabbitMQ connections under `NODE_ENV=test` so the existing E2E suite cannot publish into a developer queue.
+`STRIPE_CURRENCY` must be a lowercase three-letter currency code and is owned by Payment Service; it is not included in gRPC requests or RabbitMQ events. Order and Payment disable RabbitMQ connections under `NODE_ENV=test` so the existing E2E suite cannot publish into a developer queue.

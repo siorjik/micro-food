@@ -15,16 +15,16 @@ doc_sync:
 
 # gRPC contracts
 
-`@food/contracts` is the public gRPC interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually. The RabbitMQ order event is exported separately by `@food/messaging`.
+`@food/contracts` is the public gRPC interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually. The RabbitMQ payment-success event is exported separately by `@food/messaging`.
 
 ## Contract files
 
-| File            | Package      | Service                                          |
-| --------------- | ------------ | ------------------------------------------------ |
-| `auth.proto`    | `auth.v1`    | Registration, tokens, sessions, and user updates |
-| `catalog.proto` | `catalog.v1` | Categories, menu items, and menu reads           |
-| `order.proto`   | `order.v1`   | Order creation and response snapshots            |
-| `payment.proto` | `payment.v1` | Health check and Stripe webhook verification     |
+| File            | Package      | Service                                           |
+| --------------- | ------------ | ------------------------------------------------- |
+| `auth.proto`    | `auth.v1`    | Registration, tokens, sessions, and user updates  |
+| `catalog.proto` | `catalog.v1` | Categories, menu items, and menu reads            |
+| `order.proto`   | `order.v1`   | Order creation, payment initiation, and snapshots |
+| `payment.proto` | `payment.v1` | PaymentIntent creation and webhook verification   |
 
 The package also owns hand-written shared access-token validation and user-role definitions.
 

@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { and, eq } from 'drizzle-orm'
 import { DATABASE_CONNECTION, type Database } from '../db'
 import { orderItems, orders, type NewOrder, type NewOrderItem, type Order, type OrderItem } from '../db/schema'
 
@@ -26,5 +27,30 @@ export class OrderRepository {
 
       return { order, items }
     })
+  }
+
+  async findByIdAndCustomerId(orderId: string, customerId: string): Promise<Order | undefined> {
+    const [order] = await this.db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.customerId, customerId)))
+      .limit(1)
+
+    return order
+  }
+
+  async markPaid(orderId: string, totalAmount: string): Promise<void> {
+    const [updated] = await this.db
+      .update(orders)
+      .set({ status: 'paid' })
+      .where(and(eq(orders.id, orderId), eq(orders.status, 'pending'), eq(orders.totalAmount, totalAmount)))
+      .returning({ id: orders.id })
+
+    if (updated) return
+
+    const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1)
+    if (order?.status === 'paid' && order.totalAmount === totalAmount) return
+
+    throw new Error(`Payment does not match a pending order: ${orderId}`)
   }
 }

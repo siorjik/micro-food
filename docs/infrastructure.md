@@ -59,10 +59,10 @@ Changing Compose credentials or ports does not update application `.env` files a
 - Auth, Catalog, and Order connect directly to PostgreSQL.
 - API Gateway connects to Redis for shared throttling state.
 - `@food/redis` manages the Redis client lifecycle and graceful shutdown.
-- Order and Payment use RabbitMQ through `@food/messaging` for `order.created.v1` delivery.
-- Payment retries failed order messages three times, then routes them to `payment.order-created.v1.dead`.
-- API Gateway receives Stripe webhook HTTPS requests and forwards them to Payment Service over gRPC for signature verification.
-- Payment Service uses Stripe as an external HTTPS dependency for future PaymentIntent calls.
+- Order and Payment use RabbitMQ through `@food/messaging` for `payment.succeeded.v1` delivery.
+- Order retries failed payment-success messages three times, then routes them to `order.payment-succeeded.v1.dead`.
+- API Gateway receives Stripe webhook HTTPS requests and forwards them to Payment Service over gRPC for signature verification and event publication.
+- Order calls Payment over gRPC, and Payment uses Stripe as an external HTTPS dependency for PaymentIntent creation.
 
 Feature-specific Redis behavior belongs outside `@food/redis`. The package provides connection infrastructure, while Gateway owns the throttling algorithm and keys.
 

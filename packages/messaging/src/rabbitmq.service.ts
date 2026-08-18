@@ -2,11 +2,11 @@ import { Inject, Injectable, Logger, type OnApplicationShutdown, type OnModuleIn
 import { connect, type AmqpConnectionManager, type ChannelWrapper } from 'amqp-connection-manager'
 import type { ConfirmChannel, ConsumeMessage } from 'amqplib'
 import {
-  ORDER_CREATED_ROUTING_KEY,
-  PAYMENT_ORDER_CREATED_QUEUE,
-  parseOrderCreatedEvent,
-  type OrderCreatedEvent
-} from './order-created.event.js'
+  ORDER_PAYMENT_SUCCEEDED_QUEUE,
+  PAYMENT_SUCCEEDED_ROUTING_KEY,
+  parsePaymentSucceededEvent,
+  type PaymentSucceededEvent
+} from './payment-succeeded.event.js'
 import type { RabbitMqOptions } from './rabbitmq.module.js'
 
 export const RABBITMQ_OPTIONS = Symbol('RABBITMQ_OPTIONS')
@@ -14,8 +14,8 @@ export const RABBITMQ_OPTIONS = Symbol('RABBITMQ_OPTIONS')
 const EVENTS_EXCHANGE = 'micro_food.events'
 const RETRY_EXCHANGE = 'micro_food.retry'
 const DEAD_EXCHANGE = 'micro_food.dead'
-const RETRY_QUEUE = `${PAYMENT_ORDER_CREATED_QUEUE}.retry`
-const DEAD_QUEUE = `${PAYMENT_ORDER_CREATED_QUEUE}.dead`
+const RETRY_QUEUE = `${ORDER_PAYMENT_SUCCEEDED_QUEUE}.retry`
+const DEAD_QUEUE = `${ORDER_PAYMENT_SUCCEEDED_QUEUE}.dead`
 const MAX_RETRIES = 3
 const RETRY_DELAY_MS = 5_000
 
@@ -44,28 +44,28 @@ export class RabbitMqService implements OnModuleInit, OnApplicationShutdown {
     await this.publisher?.waitForConnect()
   }
 
-  async publishOrderCreated(event: OrderCreatedEvent): Promise<void> {
+  async publishPaymentSucceeded(event: PaymentSucceededEvent): Promise<void> {
     if (!this.publisher) return
 
-    const message = Buffer.from(JSON.stringify(parseOrderCreatedEvent(event)))
-    await this.publisher.publish(EVENTS_EXCHANGE, ORDER_CREATED_ROUTING_KEY, message, {
+    const message = Buffer.from(JSON.stringify(parsePaymentSucceededEvent(event)))
+    await this.publisher.publish(EVENTS_EXCHANGE, PAYMENT_SUCCEEDED_ROUTING_KEY, message, {
       contentType: 'application/json',
       deliveryMode: 2,
       messageId: event.eventId,
-      type: ORDER_CREATED_ROUTING_KEY
+      type: PAYMENT_SUCCEEDED_ROUTING_KEY
     })
   }
 
-  async consumeOrderCreated(handler: (event: OrderCreatedEvent) => Promise<void>): Promise<void> {
+  async consumePaymentSucceeded(handler: (event: PaymentSucceededEvent) => Promise<void>): Promise<void> {
     if (!this.connection) return
 
     this.consumer = this.connection.createChannel({
-      name: `${this.options.serviceName}-order-created-consumer`,
+      name: `${this.options.serviceName}-payment-succeeded-consumer`,
       setup: async (channel: ConfirmChannel) => {
         await setupTopology(channel)
         await channel.prefetch(10)
         await channel.consume(
-          PAYMENT_ORDER_CREATED_QUEUE,
+          ORDER_PAYMENT_SUCCEEDED_QUEUE,
           (message) => void this.handleMessage(channel, message, handler),
           { noAck: false }
         )
@@ -83,12 +83,12 @@ export class RabbitMqService implements OnModuleInit, OnApplicationShutdown {
   private async handleMessage(
     channel: ConfirmChannel,
     message: ConsumeMessage | null,
-    handler: (event: OrderCreatedEvent) => Promise<void>
+    handler: (event: PaymentSucceededEvent) => Promise<void>
   ): Promise<void> {
     if (!message) return
 
     try {
-      const event = parseOrderCreatedEvent(JSON.parse(message.content.toString('utf8')) as unknown)
+      const event = parsePaymentSucceededEvent(JSON.parse(message.content.toString('utf8')) as unknown)
       await handler(event)
       channel.ack(message)
     } catch (error: unknown) {
@@ -102,14 +102,14 @@ export class RabbitMqService implements OnModuleInit, OnApplicationShutdown {
 
     try {
       if (!this.publisher) throw new Error('RabbitMQ publisher is unavailable')
-      await this.publisher.publish(exchange, ORDER_CREATED_ROUTING_KEY, message.content, {
+      await this.publisher.publish(exchange, PAYMENT_SUCCEEDED_ROUTING_KEY, message.content, {
         contentType: 'application/json',
         deliveryMode: 2,
         headers: { ...message.properties.headers, 'x-retry-count': retryCount }
       })
       channel.ack(message)
       this.logger.warn(
-        `order.created ${retryCount > MAX_RETRIES ? 'dead-lettered' : `retry ${retryCount} scheduled`}: ${errorMessage(error)}`
+        `payment.succeeded ${retryCount > MAX_RETRIES ? 'dead-lettered' : `retry ${retryCount} scheduled`}: ${errorMessage(error)}`
       )
     } catch (publishError: unknown) {
       channel.nack(message, false, true)
@@ -122,19 +122,19 @@ async function setupTopology(channel: ConfirmChannel): Promise<void> {
   await channel.assertExchange(EVENTS_EXCHANGE, 'topic', { durable: true })
   await channel.assertExchange(RETRY_EXCHANGE, 'topic', { durable: true })
   await channel.assertExchange(DEAD_EXCHANGE, 'topic', { durable: true })
-  await channel.assertQueue(PAYMENT_ORDER_CREATED_QUEUE, { durable: true })
-  await channel.bindQueue(PAYMENT_ORDER_CREATED_QUEUE, EVENTS_EXCHANGE, ORDER_CREATED_ROUTING_KEY)
+  await channel.assertQueue(ORDER_PAYMENT_SUCCEEDED_QUEUE, { durable: true })
+  await channel.bindQueue(ORDER_PAYMENT_SUCCEEDED_QUEUE, EVENTS_EXCHANGE, PAYMENT_SUCCEEDED_ROUTING_KEY)
   await channel.assertQueue(RETRY_QUEUE, {
     durable: true,
     arguments: {
       'x-message-ttl': RETRY_DELAY_MS,
       'x-dead-letter-exchange': EVENTS_EXCHANGE,
-      'x-dead-letter-routing-key': ORDER_CREATED_ROUTING_KEY
+      'x-dead-letter-routing-key': PAYMENT_SUCCEEDED_ROUTING_KEY
     }
   })
-  await channel.bindQueue(RETRY_QUEUE, RETRY_EXCHANGE, ORDER_CREATED_ROUTING_KEY)
+  await channel.bindQueue(RETRY_QUEUE, RETRY_EXCHANGE, PAYMENT_SUCCEEDED_ROUTING_KEY)
   await channel.assertQueue(DEAD_QUEUE, { durable: true })
-  await channel.bindQueue(DEAD_QUEUE, DEAD_EXCHANGE, ORDER_CREATED_ROUTING_KEY)
+  await channel.bindQueue(DEAD_QUEUE, DEAD_EXCHANGE, PAYMENT_SUCCEEDED_ROUTING_KEY)
 }
 
 function readRetryCount(message: ConsumeMessage): number {
