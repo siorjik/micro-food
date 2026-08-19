@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-last_updated: 2026-08-18
+last_updated: 2026-08-19
 doc_sync:
   triggers:
     - package.json
@@ -31,7 +31,49 @@ corepack enable
 pnpm install
 ```
 
-## Start local infrastructure
+Host dependencies are required for the pnpm wrappers and host-based development. Running `docker compose` directly does not require a host install.
+
+## Run the complete stack in Compose
+
+Create the ignored root Compose environment file:
+
+```bash
+cp .env.example .env
+```
+
+Create the six service-local `.env` files listed under [Configure applications](#configure-applications). Compose loads JWT and Stripe credentials from those files, then overrides host-oriented database, Redis, RabbitMQ, and gRPC addresses with service names on the Compose network.
+
+Build the application images, apply all four database migration sets, and start the entire system:
+
+```bash
+pnpm compose:up
+```
+
+The command limits build parallelism to avoid excessive Docker Desktop memory use and waits for the Gateway health check. On the first run, seed the conflict-safe starter catalog:
+
+```bash
+pnpm compose:seed
+```
+
+Use `pnpm compose:logs` to follow logs and `pnpm compose:down` to stop containers without deleting named volumes. Stripe webhook forwarding remains a host-side Stripe CLI process when needed:
+
+```bash
+pnpm dev:stripe
+```
+
+Start Drizzle Studio for every database-owning service:
+
+```bash
+pnpm compose:studio
+```
+
+The command starts PostgreSQL, applies migrations, and exposes four local Studio backends on ports `4983` through `4986`. Open them through the owner-specific links in [Database and migrations](database-and-migrations.md#drizzle-studio). Run `pnpm compose:studio:stop` to stop only these four Studio containers while retaining PostgreSQL and its data.
+
+If a default published port is already occupied, change its root `.env` value. Internal container ports and application addresses do not change.
+
+## Run applications on the host
+
+### Start local infrastructure
 
 ```bash
 pnpm infra:up
@@ -39,7 +81,7 @@ pnpm infra:up
 
 This starts PostgreSQL, Redis, and RabbitMQ and waits for their health checks. See [Infrastructure](infrastructure.md) for addresses and overrides.
 
-## Configure applications
+### Configure applications
 
 Create an ignored `.env` file in each application directory:
 
@@ -52,7 +94,7 @@ Create an ignored `.env` file in each application directory:
 
 Use the tables and examples in [Configuration](configuration.md). Gateway, Auth, Catalog, Order, and Kitchen must share matching JWT issuer, audience, and public key settings. Only Auth Service receives the private key; Payment receives no JWT keys.
 
-## Apply migrations
+### Apply migrations
 
 ```bash
 pnpm --filter @food/auth-service db:migrate
@@ -67,7 +109,7 @@ Optionally seed starter catalog data:
 pnpm --filter @food/catalog-service db:seed
 ```
 
-## Start applications
+### Start applications
 
 Start all runnable workspaces and local Stripe webhook forwarding in one terminal:
 
@@ -115,21 +157,28 @@ Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/do
 
 ## Common commands
 
-| Command                   | Purpose                                                                 |
-| ------------------------- | ----------------------------------------------------------------------- |
-| `pnpm dev`                | Run all applications and local Stripe webhook forwarding                |
-| `pnpm dev:apps`           | Run all applications without Stripe webhook forwarding                  |
-| `pnpm dev:payments`       | Run Gateway, Payment Service, and local Stripe webhook forwarding       |
-| `pnpm dev:kitchen`        | Run Kitchen Service                                                     |
-| `pnpm build`              | Build every workspace                                                   |
-| `pnpm test`               | Run declared workspace unit tests; currently fails where no tests exist |
-| `pnpm test:e2e`           | Run the multi-service E2E suite                                         |
-| `pnpm docs:check`         | Validate documentation and report triggered review targets              |
-| `pnpm lint`               | Run workspace linters; current scripts apply fixes                      |
-| `pnpm format`             | Format the repository                                                   |
-| `pnpm format:check`       | Check formatting without edits                                          |
-| `pnpm contracts:generate` | Regenerate protobuf TypeScript output                                   |
-| `pnpm infra:down`         | Stop local infrastructure without deleting volumes                      |
+| Command                    | Purpose                                                                 |
+| -------------------------- | ----------------------------------------------------------------------- |
+| `pnpm compose:up`          | Build, migrate, and start the complete Compose stack                    |
+| `pnpm compose:build`       | Build all application and migration images                              |
+| `pnpm compose:seed`        | Seed the containerized catalog idempotently                             |
+| `pnpm compose:logs`        | Follow logs for the complete stack                                      |
+| `pnpm compose:down`        | Stop the complete stack without deleting volumes                        |
+| `pnpm compose:studio`      | Start and wait for all four containerized Drizzle Studio instances      |
+| `pnpm compose:studio:stop` | Stop the four Drizzle Studio containers                                 |
+| `pnpm dev`                 | Run all applications and local Stripe webhook forwarding                |
+| `pnpm dev:apps`            | Run all applications without Stripe webhook forwarding                  |
+| `pnpm dev:payments`        | Run Gateway, Payment Service, and local Stripe webhook forwarding       |
+| `pnpm dev:kitchen`         | Run Kitchen Service                                                     |
+| `pnpm build`               | Build every workspace                                                   |
+| `pnpm test`                | Run declared workspace unit tests; currently fails where no tests exist |
+| `pnpm test:e2e`            | Run the multi-service E2E suite                                         |
+| `pnpm docs:check`          | Validate documentation and report triggered review targets              |
+| `pnpm lint`                | Run workspace linters; current scripts apply fixes                      |
+| `pnpm format`              | Format the repository                                                   |
+| `pnpm format:check`        | Check formatting without edits                                          |
+| `pnpm contracts:generate`  | Regenerate protobuf TypeScript output                                   |
+| `pnpm infra:down`          | Stop local infrastructure without deleting volumes                      |
 
 For a production-style local process start:
 

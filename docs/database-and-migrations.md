@@ -1,6 +1,6 @@
 ---
 title: Database and Migrations
-last_updated: 2026-08-18
+last_updated: 2026-08-19
 doc_sync:
   triggers:
     - apps/*/src/db/**
@@ -48,6 +48,8 @@ pnpm --filter @food/kitchen-service db:migrate
 
 Run them before starting code that depends on new schema changes. Catalog, Order, and Kitchen store Drizzle migration history in their owned schemas. Auth uses the current Drizzle default migration-history configuration.
 
+The full Compose workflow applies these same commands through the `auth-migrate`, `catalog-migrate`, `order-migrate`, and `kitchen-migrate` one-shot services. Database-owning application containers start only after their migration job exits successfully.
+
 ## Generating migrations
 
 ```bash
@@ -75,9 +77,10 @@ Do not edit an already-applied migration to represent a new change. Add a new mi
 
 ```bash
 pnpm --filter @food/catalog-service db:seed
+pnpm compose:seed
 ```
 
-The seed uses fixed UUIDs and conflict-safe inserts. It can be run repeatedly.
+The first command seeds a host-configured Catalog Service; the second runs the seed against Compose PostgreSQL. The seed uses fixed UUIDs and conflict-safe inserts. It can be run repeatedly.
 
 ## Drizzle Studio
 
@@ -89,3 +92,18 @@ pnpm --filter @food/kitchen-service db:studio
 ```
 
 Use the owning service's environment and inspect only the relevant schema when making domain changes.
+
+For the Compose database, start all four isolated Studio instances with:
+
+```bash
+pnpm compose:studio
+```
+
+| Owner   | Local server | Open Studio                                                             |
+| ------- | ------------ | ----------------------------------------------------------------------- |
+| Auth    | `4983`       | [Auth Studio](https://local.drizzle.studio?host=127.0.0.1&port=4983)    |
+| Catalog | `4984`       | [Catalog Studio](https://local.drizzle.studio?host=127.0.0.1&port=4984) |
+| Order   | `4985`       | [Order Studio](https://local.drizzle.studio?host=127.0.0.1&port=4985)   |
+| Kitchen | `4986`       | [Kitchen Studio](https://local.drizzle.studio?host=127.0.0.1&port=4986) |
+
+The command starts PostgreSQL when needed, applies each owner's migrations, and waits for all Studio health checks. Drizzle's hosted local UI uses the selected link to connect to the matching backend on your machine. The `host` and `port` query parameters must remain separate. Override a published port in the root `.env` and use the same value in the link's `port` query parameter. Run `pnpm compose:studio:stop` to stop only Studio; PostgreSQL and its named volume remain available.

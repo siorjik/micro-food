@@ -1,6 +1,6 @@
 ---
 title: Configuration
-last_updated: 2026-08-18
+last_updated: 2026-08-19
 doc_sync:
   triggers:
     - apps/**/src/**
@@ -14,7 +14,36 @@ doc_sync:
 
 # Configuration
 
-Application `.env` files are service-specific and excluded from Git. The root `.env.example` configures Docker Compose only.
+Application `.env` files are service-specific and excluded from Git. Compose loads them for application credentials and feature settings. The ignored root `.env`, created from `.env.example`, controls Compose images, published ports, infrastructure credentials, and network naming.
+
+Compose overrides service listener and dependency addresses so containers use `postgres`, `redis`, `rabbitmq`, and application service names. Keep the examples below host-oriented; the same service-local files support both host and container workflows.
+
+## Docker Compose
+
+| Variable                   | Required | Default                          | Purpose                                       |
+| -------------------------- | -------- | -------------------------------- | --------------------------------------------- |
+| `COMPOSE_PROJECT_NAME`     | No       | `micro-food`                     | Container, volume, and generated image prefix |
+| `COMPOSE_NETWORK_NAME`     | No       | `micro_food`                     | Shared Compose network name                   |
+| `NODE_IMAGE`               | No       | `node:24-bookworm-slim`          | Application build and runtime base image      |
+| `GATEWAY_PORT`             | No       | `8080`                           | Gateway port published on `127.0.0.1`         |
+| `AUTH_STUDIO_PORT`         | No       | `4983`                           | Auth Drizzle Studio host port                 |
+| `CATALOG_STUDIO_PORT`      | No       | `4984`                           | Catalog Drizzle Studio host port              |
+| `ORDER_STUDIO_PORT`        | No       | `4985`                           | Order Drizzle Studio host port                |
+| `KITCHEN_STUDIO_PORT`      | No       | `4986`                           | Kitchen Drizzle Studio host port              |
+| `POSTGRES_IMAGE`           | No       | `postgres:18-alpine`             | PostgreSQL image                              |
+| `POSTGRES_DB`              | No       | `micro_food`                     | Shared database name                          |
+| `POSTGRES_USER`            | No       | `micro_food`                     | Local PostgreSQL user                         |
+| `POSTGRES_PASSWORD`        | No       | `micro_food`                     | Local PostgreSQL password                     |
+| `POSTGRES_PORT`            | No       | `5432`                           | PostgreSQL host port                          |
+| `REDIS_IMAGE`              | No       | `redis:8-alpine`                 | Redis image                                   |
+| `REDIS_PORT`               | No       | `6379`                           | Redis host port                               |
+| `RABBITMQ_IMAGE`           | No       | `rabbitmq:4.3-management-alpine` | RabbitMQ image                                |
+| `RABBITMQ_DEFAULT_USER`    | No       | `micro_food`                     | Local RabbitMQ user                           |
+| `RABBITMQ_DEFAULT_PASS`    | No       | `micro_food`                     | Local RabbitMQ password                       |
+| `RABBITMQ_PORT`            | No       | `5672`                           | AMQP host port                                |
+| `RABBITMQ_MANAGEMENT_PORT` | No       | `15672`                          | Management UI host port                       |
+
+Root values are Compose interpolation inputs, not automatically injected into host-run applications. Do not place JWT or Stripe secrets in the tracked `.env.example`; those remain in the owning service-local ignored files.
 
 ## API Gateway
 
@@ -133,7 +162,7 @@ Issuer and audience must match across all applications. TTL variables, throttlin
 
 ## Hostnames
 
-Use `localhost` addresses when applications run directly on the development machine. Containerized applications must use Compose network service names such as `postgres` or `redis` instead.
+Use `localhost` addresses when applications run directly on the development machine. Containerized applications use Compose network service names automatically through `compose.yaml` environment overrides.
 
 `COOKIE_DOMAIN` accepts a hostname only, such as `api.example.com` or `.example.com`. It must not contain a protocol, port, path, or whitespace. Leave it empty for localhost.
 

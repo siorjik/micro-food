@@ -1,6 +1,6 @@
 ---
 title: Micro Food
-last_updated: 2026-08-18
+last_updated: 2026-08-19
 doc_sync:
   triggers:
     - docs/README.md
@@ -54,32 +54,26 @@ Requirements: Node.js 24+, pnpm 11.20.0, and Docker with Docker Compose.
 ```bash
 corepack enable
 pnpm install
+cp .env.example .env
+```
+
+Create the six application `.env` files described in [Configuration](docs/configuration.md), then build and start the complete containerized stack:
+
+```bash
+pnpm compose:up
+pnpm compose:seed
+```
+
+Compose starts PostgreSQL, Redis, RabbitMQ, the six applications, and one-shot migration containers. The seed command adds the idempotent starter catalog. Verify the Gateway at [http://localhost:8080/api/v1/auth/check](http://localhost:8080/api/v1/auth/check); Swagger UI is at [http://localhost:8080/docs](http://localhost:8080/docs).
+
+Start containerized Drizzle Studio instances for all four owned database schemas with `pnpm compose:studio`. Open Auth, Catalog, Order, or Kitchen through the links in [Database and migrations](docs/database-and-migrations.md). Stop the Studio containers with `pnpm compose:studio:stop`.
+
+For host-based application development, start only the infrastructure and then use the existing development runner:
+
+```bash
 pnpm infra:up
-```
-
-Create the six application `.env` files described in [Configuration](docs/configuration.md), then apply migrations:
-
-```bash
-pnpm --filter @food/auth-service db:migrate
-pnpm --filter @food/catalog-service db:migrate
-pnpm --filter @food/order-service db:migrate
-pnpm --filter @food/kitchen-service db:migrate
-pnpm --filter @food/catalog-service db:seed
-```
-
-Start all applications and local Stripe webhook forwarding in one terminal:
-
-```bash
 pnpm dev
 ```
-
-Verify Auth Service through the Gateway:
-
-```bash
-curl http://localhost:8080/api/v1/auth/check
-```
-
-Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/docs).
 
 ## Test a payment with Swagger
 
@@ -134,18 +128,24 @@ The [documentation index](docs/README.md) is the canonical guide.
 
 ## Common commands
 
-| Command             | Purpose                                |
-| ------------------- | -------------------------------------- |
-| `pnpm dev`          | Start all applications and Stripe CLI  |
-| `pnpm dev:apps`     | Start applications without Stripe CLI  |
-| `pnpm dev:payments` | Start Gateway, Payment, and Stripe CLI |
-| `pnpm dev:kitchen`  | Start Kitchen Service                  |
-| `pnpm build`        | Build every workspace                  |
-| `pnpm test`         | Run declared workspace unit tests      |
-| `pnpm test:e2e`     | Run the multi-service E2E suite        |
-| `pnpm docs:check`   | Validate docs and report triggers      |
-| `pnpm lint`         | Run workspace linters                  |
-| `pnpm format:check` | Check repository formatting            |
-| `pnpm infra:down`   | Stop local infrastructure              |
+| Command               | Purpose                                |
+| --------------------- | -------------------------------------- |
+| `pnpm compose:up`     | Build and start the complete stack     |
+| `pnpm compose:seed`   | Seed the containerized starter catalog |
+| `pnpm compose:logs`   | Follow complete-stack container logs   |
+| `pnpm compose:down`   | Stop the complete stack                |
+| `pnpm compose:studio` | Start all four Drizzle Studio UIs      |
+| `pnpm dev`            | Start all applications and Stripe CLI  |
+| `pnpm dev:apps`       | Start applications without Stripe CLI  |
+| `pnpm dev:payments`   | Start Gateway, Payment, and Stripe CLI |
+| `pnpm dev:kitchen`    | Start Kitchen Service                  |
+| `pnpm build`          | Build every workspace                  |
+| `pnpm test`           | Run declared workspace unit tests      |
+| `pnpm test:e2e`       | Run the multi-service E2E suite        |
+| `pnpm docs:check`     | Validate docs and report triggers      |
+| `pnpm lint`           | Run workspace linters                  |
+| `pnpm format:check`   | Check repository formatting            |
+| `pnpm infra:up`       | Start only PostgreSQL, Redis, RabbitMQ |
+| `pnpm infra:down`     | Stop local infrastructure              |
 
 New runnable services belong under `apps/`; shared contracts and runtime libraries belong under `packages/`.

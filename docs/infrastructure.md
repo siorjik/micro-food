@@ -1,11 +1,13 @@
 ---
 title: Infrastructure
-last_updated: 2026-08-18
+last_updated: 2026-08-19
 doc_sync:
   triggers:
     - compose.yaml
+    - .dockerignore
     - .env.example
     - package.json
+    - apps/*/Dockerfile
     - packages/redis/src/**
     - packages/messaging/src/**
     - apps/order-service/src/order/**
@@ -21,18 +23,26 @@ doc_sync:
 
 # Infrastructure
 
-The root Compose stack supplies PostgreSQL, Redis, and RabbitMQ on the shared `micro_food` network. It does not currently build or run application containers.
+The root Compose stack runs PostgreSQL, Redis, RabbitMQ, all six applications, four one-shot migration jobs, and an optional catalog seed job on the shared `micro_food` network. Only the Gateway and infrastructure development ports are published to `127.0.0.1`; application gRPC listeners remain internal.
 
 ## Commands
 
 ```bash
+pnpm compose:up
+pnpm compose:build
+pnpm compose:seed
+pnpm compose:studio
+pnpm compose:studio:stop
+pnpm compose:logs
+pnpm compose:down
+
 pnpm infra:up
 pnpm infra:rabbitmq:up
 pnpm infra:logs
 pnpm infra:down
 ```
 
-`infra:down` retains named volumes. Run `docker compose down --volumes` only when intentionally deleting all local infrastructure data.
+`compose:up` builds with one operation at a time, runs migrations before database-owning applications, starts the full stack, and waits for Gateway health. `compose:studio` starts the four Studio profile services and their PostgreSQL and migration dependencies; `compose:studio:stop` stops only those UIs. `infra:up` starts only PostgreSQL, Redis, and RabbitMQ for host-based development. Both down commands retain named volumes. Run `docker compose down --volumes` only when intentionally deleting all local data.
 
 ## Connections
 
@@ -42,19 +52,29 @@ pnpm infra:down
 | Redis      | `redis://localhost:6379`                                       | `redis://redis:6379`                                          |
 | RabbitMQ   | `amqp://micro_food:micro_food@localhost:5672`                  | `amqp://micro_food:micro_food@rabbitmq:5672`                  |
 
-RabbitMQ management UI: [http://localhost:15672](http://localhost:15672), using the default local username and password `micro_food`.
+RabbitMQ management UI defaults to [http://localhost:15672](http://localhost:15672), using the default local username and password `micro_food`.
 
 All published ports bind to `127.0.0.1`. PostgreSQL, Redis, and RabbitMQ each use a persistent named volume and a health check. Redis enables append-only persistence and the `noeviction` memory policy because it stores BullMQ jobs as well as Gateway throttling keys.
 
 ## Compose overrides
 
-The root `.env.example` lists optional image, credential, port, and network overrides. Copy it only when overrides are needed:
+The root `.env.example` lists image, credential, published-port, and network settings:
 
 ```bash
 cp .env.example .env
 ```
 
-Changing Compose credentials or ports does not update application `.env` files automatically.
+Changing a published host port does not affect container-to-container addresses. Changing PostgreSQL or RabbitMQ credentials is applied consistently to infrastructure and containerized application connection URLs, but does not update host-oriented service `.env` files.
+
+## Application images and startup
+
+Each runnable workspace has a multi-stage Dockerfile. A shared cached build compiles all workspaces, then creates production deployments for each application. Runtime containers run as the unprivileged `node` user. The Docker build context excludes Git data, dependencies, build output, logs, and every ignored `.env` secret file.
+
+Auth, Catalog, Order, and Kitchen migrations run as one-shot Compose services after PostgreSQL becomes healthy. Each owning application waits for its migration job to complete successfully. `catalog-seed` is under the `tools` profile and runs explicitly through `pnpm compose:seed`; it is safe to repeat.
+
+The Gateway health check calls `/api/v1/auth/check`, so `pnpm compose:up` verifies both the public HTTP process and its Auth gRPC dependency before succeeding. Other services fail fast on their required startup connections and use `unless-stopped` restarts.
+
+Drizzle Studio services are opt-in through the `studio` profile and bind only to `127.0.0.1`. Auth, Catalog, Order, and Kitchen use host ports `4983` through `4986` by default. Each Studio instance uses its owning Drizzle configuration and waits for that service's migration job before starting.
 
 ## Current application usage
 
@@ -80,6 +100,6 @@ Feature-specific Redis behavior belongs outside `@food/redis`. The package provi
 - Start Kitchen at least once before relying on paid-order delivery so it can declare `kitchen.order-paid.v1`; the durable queue then retains events while Kitchen is offline.
 - The local stack shares one Redis instance for convenience. Production deployments should isolate durable BullMQ jobs from disposable throttling state when independent scaling or failure boundaries are required.
 - RabbitMQ lifecycle logs use `🐇` for connection and publication activity, `🔁` for scheduled retries, and `☠️` for dead-lettered messages.
-- No production container or deployment definitions are currently present.
+- Stripe CLI webhook forwarding is not containerized; run `pnpm dev:stripe` on the host when local webhook delivery is required.
 - Payment Service requires outbound HTTPS access to Stripe when PaymentIntent creation is invoked.
 - Production ingress must expose the Gateway webhook route over HTTPS; Payment Service remains internal.

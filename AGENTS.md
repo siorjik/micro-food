@@ -1,6 +1,6 @@
 ---
 title: Micro Food Agent Instructions
-last_updated: 2026-08-18
+last_updated: 2026-08-19
 doc_sync:
   triggers:
     - AGENTS.md
@@ -223,7 +223,7 @@ When behavior changes, add or update tests at the lowest useful level. A success
 ## Configuration and secrets
 
 - Application `.env` files are ignored and service-specific.
-- The root `.env.example` configures Compose infrastructure only.
+- The root `.env.example` configures Compose images, published ports, infrastructure credentials, and network naming. Application JWT and Stripe secrets remain service-specific.
 - Do not commit application secrets or generated local credentials.
 - Keep environment variable documentation synchronized with required values, defaults, consumers, and validation.
 - Use `localhost` for host-run applications and Compose service names for container-to-container connections.

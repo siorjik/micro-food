@@ -56,6 +56,374 @@ services:
     networks:
       - micro_food
 
+  auth-migrate:
+    build:
+      context: .
+      dockerfile: apps/auth-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/auth-service/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/auth-service', 'db:migrate']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks:
+      - micro_food
+
+  catalog-migrate:
+    build:
+      context: .
+      dockerfile: apps/catalog-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/catalog-service/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/catalog-service', 'db:migrate']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks:
+      - micro_food
+
+  catalog-seed:
+    profiles: ['tools']
+    build:
+      context: .
+      dockerfile: apps/catalog-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/catalog-service/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/catalog-service', 'db:seed']
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+    restart: 'no'
+    networks:
+      - micro_food
+
+  order-migrate:
+    build:
+      context: .
+      dockerfile: apps/order-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/order-service/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/order-service', 'db:migrate']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks:
+      - micro_food
+
+  kitchen-migrate:
+    build:
+      context: .
+      dockerfile: apps/kitchen-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/kitchen-service/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/kitchen-service', 'db:migrate']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks:
+      - micro_food
+
+  auth-studio:
+    profiles: ['studio']
+    build:
+      context: .
+      dockerfile: apps/auth-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/auth-service', 'db:studio', '--host', '0.0.0.0', '--port', '4983']
+    ports:
+      - '127.0.0.1:${AUTH_STUDIO_PORT:-4983}:4983'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4983').catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      auth-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  catalog-studio:
+    profiles: ['studio']
+    build:
+      context: .
+      dockerfile: apps/catalog-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/catalog-service', 'db:studio', '--host', '0.0.0.0', '--port', '4983']
+    ports:
+      - '127.0.0.1:${CATALOG_STUDIO_PORT:-4984}:4983'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4983').catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  order-studio:
+    profiles: ['studio']
+    build:
+      context: .
+      dockerfile: apps/order-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/order-service', 'db:studio', '--host', '0.0.0.0', '--port', '4983']
+    ports:
+      - '127.0.0.1:${ORDER_STUDIO_PORT:-4985}:4983'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4983').catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      order-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  kitchen-studio:
+    profiles: ['studio']
+    build:
+      context: .
+      dockerfile: apps/kitchen-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/kitchen-service', 'db:studio', '--host', '0.0.0.0', '--port', '4983']
+    ports:
+      - '127.0.0.1:${KITCHEN_STUDIO_PORT:-4986}:4983'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4983').catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      kitchen-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: apps/auth-service/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/auth-service/.env
+    environment:
+      NODE_ENV: production
+      AUTH_GRPC_URL: 0.0.0.0:5051
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    depends_on:
+      auth-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  catalog-service:
+    build:
+      context: .
+      dockerfile: apps/catalog-service/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/catalog-service/.env
+    environment:
+      NODE_ENV: production
+      CATALOG_GRPC_URL: 0.0.0.0:5052
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    depends_on:
+      catalog-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: apps/payment-service/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/payment-service/.env
+    environment:
+      NODE_ENV: production
+      PAYMENT_GRPC_URL: 0.0.0.0:5054
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-micro_food}:${RABBITMQ_DEFAULT_PASS:-micro_food}@rabbitmq:5672
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  order-service:
+    build:
+      context: .
+      dockerfile: apps/order-service/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/order-service/.env
+    environment:
+      NODE_ENV: production
+      ORDER_GRPC_URL: 0.0.0.0:5053
+      CATALOG_GRPC_URL: catalog-service:5052
+      PAYMENT_GRPC_URL: payment-service:5054
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-micro_food}:${RABBITMQ_DEFAULT_PASS:-micro_food}@rabbitmq:5672
+    depends_on:
+      order-migrate:
+        condition: service_completed_successfully
+      catalog-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  kitchen-service:
+    build:
+      context: .
+      dockerfile: apps/kitchen-service/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/kitchen-service/.env
+    environment:
+      NODE_ENV: production
+      KITCHEN_GRPC_URL: 0.0.0.0:5055
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+      RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-micro_food}:${RABBITMQ_DEFAULT_PASS:-micro_food}@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      kitchen-migrate:
+        condition: service_completed_successfully
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: apps/api-gateway/Dockerfile
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/api-gateway/.env
+    environment:
+      NODE_ENV: production
+      PORT: 8080
+      AUTH_GRPC_URL: auth-service:5051
+      CATALOG_GRPC_URL: catalog-service:5052
+      ORDER_GRPC_URL: order-service:5053
+      PAYMENT_GRPC_URL: payment-service:5054
+      KITCHEN_GRPC_URL: kitchen-service:5055
+      REDIS_URL: redis://redis:6379
+    ports:
+      - '127.0.0.1:${GATEWAY_PORT:-8080}:8080'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          "fetch('http://127.0.0.1:8080/api/v1/auth/check').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    depends_on:
+      auth-service:
+        condition: service_started
+      catalog-service:
+        condition: service_started
+      order-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      kitchen-service:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
 networks:
   micro_food:
     name: ${COMPOSE_NETWORK_NAME:-micro_food}
