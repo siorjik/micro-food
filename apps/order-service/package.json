@@ -12,7 +12,8 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"src/**/*.ts\" --fix",
+    "lint": "eslint \"src/**/*.ts\"",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix",
     "db:generate": "sh -c 'if [ -z \"$1\" ]; then echo \"Usage: pnpm db:generate <migration-name>\"; exit 1; fi; drizzle-kit generate --name=\"$1\"' --",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"

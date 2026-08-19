@@ -43,6 +43,7 @@
     "test:e2e": "node apps/api-gateway/test/run-e2e.mjs",
     "docs:check": "node scripts/docs-check.mjs",
     "lint": "pnpm -r lint",
+    "lint:fix": "pnpm -r --if-present lint:fix",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

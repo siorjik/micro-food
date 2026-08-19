@@ -6,3 +6,4 @@ coverage/
 .pnpm-store/
 pnpm-lock.yaml
 packages/contracts/src/generated/
+apps/*/drizzle/meta/

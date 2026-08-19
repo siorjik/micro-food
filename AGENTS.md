@@ -11,6 +11,7 @@ doc_sync:
     - apps/*/package.json
     - packages/*/package.json
     - compose.yaml
+    - .github/workflows/**
   instructions:
     - Recheck repository workflow, documentation synchronization, architecture boundaries, commands, and safety rules.
     - Update last_updated when this document changes materially.
@@ -207,7 +208,7 @@ Current caveats may change and must be rechecked rather than assumed:
 
 - `pnpm test` currently fails where packages declare Jest commands but have no matching unit tests.
 - Order Service currently has no package-level test command.
-- `pnpm lint` scripts use `--fix` and therefore mutate files; do not treat them as read-only checks.
+- `pnpm lint` is read-only and CI-safe; use `pnpm lint:fix` only when automatic source edits are intended.
 - The repository-wide formatting check may expose pre-existing Drizzle metadata formatting issues. Format only task-related files unless broader formatting was requested.
 
 Do not create new `*.spec.ts` files by default. Only create spec-based tests when the user explicitly requests them. When verification coverage is requested, prefer updating an existing appropriate test file before introducing a new test file.

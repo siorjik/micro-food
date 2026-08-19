@@ -144,6 +144,7 @@ The [documentation index](docs/README.md) is the canonical guide.
 | `pnpm test:e2e`       | Run the multi-service E2E suite        |
 | `pnpm docs:check`     | Validate docs and report triggers      |
 | `pnpm lint`           | Run workspace linters                  |
+| `pnpm lint:fix`       | Apply workspace lint fixes             |
 | `pnpm format:check`   | Check repository formatting            |
 | `pnpm infra:up`       | Start only PostgreSQL, Redis, RabbitMQ |
 | `pnpm infra:down`     | Stop local infrastructure              |

@@ -1,8 +1,10 @@
 ---
 title: Testing
-last_updated: 2026-08-18
+last_updated: 2026-08-19
 doc_sync:
   triggers:
+    - .github/workflows/**
+    - .prettierignore
     - apps/**/test/**
     - apps/**/*.spec.ts
     - apps/**/*.test.ts
@@ -29,6 +31,16 @@ pnpm test:e2e
 `pnpm test` recursively runs declared package-level Jest scripts. It currently fails because Gateway, Auth, and Catalog declare unit-test scripts but contain no matching tests. Order Service declares no test script.
 
 `pnpm test:e2e` is the meaningful current integration suite.
+
+## Continuous integration
+
+GitHub Actions runs on pull requests, pushes to `develop`, and manual dispatches. The workflow grants the repository token read-only content access and cancels superseded runs for the same ref.
+
+The `Quality and build` job installs the frozen pnpm lockfile, validates documentation and formatting, runs non-mutating lint checks, validates both the default and Studio Compose configurations, and builds every workspace. It then fails if contract generation changed a committed file, preventing stale generated types. Compose validation creates empty ignored service `.env` files only to satisfy Compose file resolution; it does not start containers or require secrets.
+
+The independent `E2E` job starts disposable PostgreSQL and Redis service containers and runs `pnpm test:e2e` against `micro_food_e2e` and Redis database `15`. The existing runner creates and migrates the isolated database, generates ephemeral JWT keys, builds the workspaces, and executes the multi-service HTTP/gRPC suite. RabbitMQ and Stripe are not required by the current E2E coverage.
+
+The root `pnpm test` command is not a CI gate until packages with declared Jest scripts have matching unit tests. Generated Drizzle metadata is excluded from the repository-wide Prettier check; migration SQL and metadata remain reviewed as migration artifacts.
 
 ## Test-file policy
 
