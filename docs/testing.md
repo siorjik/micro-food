@@ -36,7 +36,7 @@ pnpm test:e2e
 
 GitHub Actions runs on pull requests, pushes to `develop`, and manual dispatches. The workflow grants the repository token read-only content access and cancels superseded runs for the same ref.
 
-The `Quality and build` job installs the frozen pnpm lockfile, validates documentation and formatting, runs non-mutating lint checks, validates both the default and Studio Compose configurations, and builds every workspace. It then fails if contract generation changed a committed file, preventing stale generated types. Compose validation creates empty ignored service `.env` files only to satisfy Compose file resolution; it does not start containers or require secrets.
+The `Quality and build` job installs the frozen pnpm lockfile, validates documentation and formatting, validates both the default and Studio Compose configurations, and builds every workspace before running non-mutating type-aware lint checks. Building first makes generated workspace types available on a clean checkout. The job also fails if contract generation changed a committed file, preventing stale generated types. Compose validation creates empty ignored service `.env` files only to satisfy Compose file resolution; it does not start containers or require secrets.
 
 The independent `E2E` job starts disposable PostgreSQL and Redis service containers and runs `pnpm test:e2e` against `micro_food_e2e` and Redis database `15`. The existing runner creates and migrates the isolated database, generates ephemeral JWT keys, builds the workspaces, and executes the multi-service HTTP/gRPC suite. RabbitMQ and Stripe are not required by the current E2E coverage.
 

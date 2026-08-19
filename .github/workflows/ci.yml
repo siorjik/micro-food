@@ -44,9 +44,6 @@ jobs:
       - name: Check formatting
         run: pnpm format:check
 
-      - name: Lint
-        run: pnpm lint
-
       - name: Validate Compose configuration
         run: |
           touch \
@@ -64,6 +61,9 @@ jobs:
 
       - name: Verify generated files are current
         run: git diff --exit-code
+
+      - name: Lint
+        run: pnpm lint
 
   e2e:
     name: E2E
