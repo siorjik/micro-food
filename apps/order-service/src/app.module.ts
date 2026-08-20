@@ -10,7 +10,7 @@ import { OrderModule } from './order/order.module'
     RabbitMqModule.register({
       url: process.env.RABBITMQ_URL ?? 'amqp://micro_food:micro_food@localhost:5672',
       serviceName: 'order-service',
-      enabled: process.env.NODE_ENV !== 'test'
+      enabled: process.env.NODE_ENV !== 'test' || process.env.RABBITMQ_ENABLED === 'true'
     }),
     JwtModule.registerAsync({
       global: true,

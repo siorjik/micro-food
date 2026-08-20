@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config'
 import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
 import type { HandleStripeWebhookResponse } from '@food/contracts/payment'
-import { PaymentEventPublisher } from './payment-event.publisher'
+import { PaymentRepository, type StripePaymentState } from '../repositories/payment.repository'
 import { STRIPE_CLIENT, type StripeClient } from './stripe.provider'
 
 @Injectable()
@@ -13,7 +13,7 @@ export class StripeWebhookService {
 
   constructor(
     @Inject(STRIPE_CLIENT) private readonly stripe: StripeClient,
-    private readonly paymentEvents: PaymentEventPublisher,
+    private readonly paymentRepository: PaymentRepository,
     configService: ConfigService
   ) {
     this.webhookSecret = configService.getOrThrow<string>('STRIPE_WEBHOOK_SECRET').trim()
@@ -40,28 +40,22 @@ export class StripeWebhookService {
 
     this.logger.log(`📩 Stripe webhook verified eventId=${event.id} type=${event.type}`)
 
-    if (event.type === 'payment_intent.succeeded') {
-      const paymentIntent = event.data.object
-      const orderId = paymentIntent.metadata.order_id
-
-      if (isUuid(orderId)) {
-        try {
-          await this.paymentEvents.publishSucceeded({
-            eventId: event.id,
-            occurredAt: new Date(event.created * 1_000).toISOString(),
-            orderId,
-            paymentIntentId: paymentIntent.id,
-            amount: formatMoney(paymentIntent.amount_received)
-          })
-          this.logger.log(
-            `🐇 Payment success published eventId=${event.id} orderId=${orderId} paymentIntentId=${paymentIntent.id}`
+    const paymentState = mapManagedPaymentEvent(event)
+    if (paymentState) {
+      try {
+        const result = await this.paymentRepository.applyWebhook(paymentState)
+        if (result === 'unknown_payment' || result === 'mismatch') {
+          this.logger.error(
+            `❌ Stripe webhook quarantined eventId=${event.id} paymentIntentId=${paymentState.paymentIntentId} outcome=${result}`
           )
-        } catch {
-          this.logger.error(`❌ Payment success publication failed eventId=${event.id} orderId=${orderId}`)
-          throw new RpcException({ code: status.UNAVAILABLE, message: 'Payment event publication failed' })
+        } else {
+          this.logger.log(
+            `💾 Stripe webhook stored eventId=${event.id} paymentIntentId=${paymentState.paymentIntentId} outcome=${result}`
+          )
         }
-      } else {
-        this.logger.warn(`⚠️ Successful PaymentIntent has no managed order ID eventId=${event.id}`)
+      } catch {
+        this.logger.error(`❌ Stripe webhook persistence failed eventId=${event.id}`)
+        throw new RpcException({ code: status.UNAVAILABLE, message: 'Payment event persistence failed' })
       }
     }
 
@@ -69,15 +63,42 @@ export class StripeWebhookService {
   }
 }
 
-function formatMoney(cents: number): string {
-  return `${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`
-}
+function mapManagedPaymentEvent(
+  event: ReturnType<StripeClient['webhooks']['constructEvent']>
+): StripePaymentState | undefined {
+  if (
+    event.type !== 'payment_intent.succeeded' &&
+    event.type !== 'payment_intent.payment_failed' &&
+    event.type !== 'payment_intent.processing' &&
+    event.type !== 'payment_intent.canceled'
+  ) {
+    return undefined
+  }
 
-function isUuid(value: string | undefined): value is string {
-  return (
-    typeof value === 'string' &&
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)
-  )
+  const paymentIntent = event.data.object
+  const status =
+    event.type === 'payment_intent.succeeded'
+      ? 'succeeded'
+      : event.type === 'payment_intent.payment_failed'
+        ? 'requires_payment_method'
+        : event.type === 'payment_intent.processing'
+          ? 'processing'
+          : 'canceled'
+
+  return {
+    eventId: event.id,
+    eventType: event.type,
+    eventCreatedAt: new Date(event.created * 1_000),
+    orderId: paymentIntent.metadata.order_id,
+    paymentIntentId: paymentIntent.id,
+    amountCents: event.type === 'payment_intent.succeeded' ? paymentIntent.amount_received : paymentIntent.amount,
+    currency: paymentIntent.currency,
+    status,
+    failureCode:
+      event.type === 'payment_intent.payment_failed'
+        ? (paymentIntent.last_payment_error?.decline_code ?? paymentIntent.last_payment_error?.code)
+        : undefined
+  }
 }
 
 function invalidWebhook(): never {

@@ -1,6 +1,6 @@
 ---
 title: Micro Food Agent Instructions
-last_updated: 2026-08-19
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - AGENTS.md
@@ -101,7 +101,7 @@ Micro Food is a pnpm monorepo using NestJS applications and shared packages.
 - `apps/auth-service` owns users, credentials, JWT issuance, refresh sessions, and the PostgreSQL `auth` schema.
 - `apps/catalog-service` owns categories, menu items, availability, and the PostgreSQL `catalog` schema.
 - `apps/order-service` owns checkout calculations, order persistence, and the PostgreSQL `orders` schema.
-- `apps/payment-service` owns Stripe integration and must not expose provider secrets or accept client-supplied authoritative totals.
+- `apps/payment-service` owns Stripe integration, durable payment lifecycle state, and the PostgreSQL `payment` schema; it must not expose provider secrets or accept client-supplied authoritative totals.
 - `apps/kitchen-service` owns kitchen tickets, preparation state, and the PostgreSQL `kitchen` schema.
 - `packages/contracts` owns protobuf contracts, generated gRPC types, access-token validation, and shared roles.
 - `packages/messaging` owns generic RabbitMQ connection, publishing, consumption/retry infrastructure, and shared event shapes.
@@ -165,6 +165,7 @@ Migration commands:
 pnpm --filter @food/auth-service db:migrate
 pnpm --filter @food/catalog-service db:migrate
 pnpm --filter @food/order-service db:migrate
+pnpm --filter @food/payment-service db:migrate
 pnpm --filter @food/kitchen-service db:migrate
 ```
 
@@ -200,6 +201,7 @@ Common checks:
 pnpm build
 pnpm test
 pnpm test:e2e
+pnpm test:integration
 pnpm docs:check
 pnpm format:check
 ```
@@ -213,10 +215,11 @@ Current caveats may change and must be rechecked rather than assumed:
 
 Do not create new `*.spec.ts` files by default. Only create spec-based tests when the user explicitly requests them. When verification coverage is requested, prefer updating an existing appropriate test file before introducing a new test file.
 
-The E2E runner writes to PostgreSQL and Redis. Preserve its safety checks:
+`pnpm test:e2e` uses mocked infrastructure and must remain runnable without external services. The `pnpm test:integration` runner writes to PostgreSQL and Redis and connects to RabbitMQ. Preserve its safety checks:
 
 - The PostgreSQL database name must contain `test` or `e2e`.
 - Redis must use a dedicated non-zero database.
+- RabbitMQ must use a dedicated vhost whose name contains `test` or `e2e`.
 - Do not point E2E variables at development, staging, or production data.
 
 When behavior changes, add or update tests at the lowest useful level. A successful build alone is not evidence that runtime behavior is correct.

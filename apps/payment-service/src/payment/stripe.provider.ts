@@ -5,7 +5,7 @@ import Stripe from 'stripe'
 export const STRIPE_CLIENT = Symbol('STRIPE_CLIENT')
 
 export interface StripeClient {
-  paymentIntents: Pick<Stripe['paymentIntents'], 'create'>
+  paymentIntents: Pick<Stripe['paymentIntents'], 'create' | 'retrieve'>
   webhooks: Pick<Stripe['webhooks'], 'constructEvent'>
 }
 

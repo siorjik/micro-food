@@ -2,7 +2,7 @@
 title: Order Service
 service: '@food/order-service'
 status: implemented
-last_updated: 2026-08-18
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - apps/order-service/src/**
@@ -32,6 +32,7 @@ Order Service owns order creation, persistence, and order status. It calls Catal
 - Snapshot item names and prices at checkout time.
 - Insert the order and all items in one PostgreSQL transaction.
 - Verify order ownership and pending status before requesting a PaymentIntent with the stored total.
+- Proxy owned payment-status reads from Payment Service without exposing an unauthenticated Payment RPC.
 - Consume `payment.succeeded.v1` and idempotently change a matching pending order to `paid`.
 - Publish `order.paid.v1` after accepting either a new or repeated matching payment-success event.
 
@@ -45,6 +46,7 @@ The source contract is `packages/contracts/proto/order.proto` in package `order.
 | -------------------- | --------------- | ---------------------------------------------------------- |
 | `CreateOrder`        | Bearer metadata | Validates current catalog data and creates a pending order |
 | `CreateOrderPayment` | Bearer metadata | Starts payment using the owned order's authoritative total |
+| `GetOrderPayment`    | Bearer metadata | Returns current Payment-owned lifecycle status             |
 
 The service currently exposes no order reads, cancellation, or kitchen workflow RPCs.
 
@@ -115,7 +117,7 @@ payment.succeeded.v1
   -> publish order.paid.v1 with a deterministic event ID
 ```
 
-Order never trusts a client-supplied amount. Monetary values cross gRPC and RabbitMQ boundaries as two-decimal strings and are converted to integer cents inside Payment for Stripe. PaymentIntent creation uses Stripe's stable `order:<id>:payment-intent:v1` idempotency key, so retried requests resolve to the same intent. Order owns the `order.payment-succeeded.v1` queue, its `payment.succeeded.v1` binding, and its three-retry/five-second-delay policy; the shared messaging consumer applies that configuration and routes exhausted messages to `order.payment-succeeded.v1.dead`.
+Order never trusts a client-supplied amount. Monetary values cross gRPC and RabbitMQ boundaries as two-decimal strings and are converted to integer cents inside Payment for Stripe. Payment persists one provider mapping per order and retrieves the stored PaymentIntent on repeated requests. A failed attempt leaves the order pending and is visible through `GetOrderPayment`; only a verified matching success changes order state. Order owns the `order.payment-succeeded.v1` queue, its `payment.succeeded.v1` binding, and its three-retry/five-second-delay policy; the shared messaging consumer applies that configuration and routes exhausted messages to `order.payment-succeeded.v1.dead`.
 
 Order publishes `order.paid.v1` only after its database accepts the payment. Publication is awaited before the incoming payment message is acknowledged. If publication fails, RabbitMQ redelivers the payment event; Order accepts the already-paid state and republishes the same deterministic `order:<order-id>:paid:v1` event. Downstream consumers must still be idempotent because a crash after publisher confirmation but before acknowledgement can produce a duplicate.
 
@@ -161,7 +163,7 @@ pnpm dev:order
 pnpm --filter @food/order-service build
 ```
 
-Order Service currently has no package-level test script or local test files. The Gateway catalog E2E suite verifies that order requests require authentication, but there is no dedicated successful order-payment E2E suite yet.
+Order Service currently has no package-level test script or local test files. The Gateway E2E suite verifies payment initiation and reuse, failure-status reads, webhook success, duplicate delivery, and the resulting paid-order transition.
 
 ## Source map
 

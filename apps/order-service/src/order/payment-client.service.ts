@@ -4,6 +4,7 @@ import { type ClientGrpc, RpcException } from '@nestjs/microservices'
 import {
   PAYMENT_SERVICE_NAME,
   type CreatePaymentIntentResponse,
+  type Payment,
   type PaymentServiceClient
 } from '@food/contracts/payment'
 import { firstValueFrom } from 'rxjs'
@@ -20,8 +21,16 @@ export class PaymentClientService implements OnModuleInit {
   }
 
   async createPaymentIntent(orderId: string, amount: string): Promise<CreatePaymentIntentResponse> {
+    return this.call(() => this.paymentClient.createPaymentIntent({ orderId, amount }))
+  }
+
+  getPayment(orderId: string): Promise<Payment> {
+    return this.call(() => this.paymentClient.getPayment({ orderId }))
+  }
+
+  private async call<T>(request: () => import('rxjs').Observable<T>): Promise<T> {
     try {
-      return await firstValueFrom(this.paymentClient.createPaymentIntent({ orderId, amount }))
+      return await firstValueFrom(request())
     } catch (error: unknown) {
       const code = getProperty(error, 'code')
       const details = getProperty(error, 'details')

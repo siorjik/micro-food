@@ -24,10 +24,22 @@ export interface CreateOrderPaymentRequest {
   orderId: string;
 }
 
+export interface GetOrderPaymentRequest {
+  orderId: string;
+}
+
 export interface OrderPayment {
   paymentIntentId: string;
   clientSecret: string;
   status: string;
+}
+
+export interface OrderPaymentStatus {
+  orderId: string;
+  paymentIntentId?: string | undefined;
+  status: string;
+  retryable: boolean;
+  failureCode?: string | undefined;
 }
 
 export interface Order {
@@ -55,6 +67,8 @@ export interface OrderServiceClient {
   createOrder(request: CreateOrderRequest, metadata?: Metadata): Observable<Order>;
 
   createOrderPayment(request: CreateOrderPaymentRequest, metadata?: Metadata): Observable<OrderPayment>;
+
+  getOrderPayment(request: GetOrderPaymentRequest, metadata?: Metadata): Observable<OrderPaymentStatus>;
 }
 
 export interface OrderServiceController {
@@ -64,11 +78,16 @@ export interface OrderServiceController {
     request: CreateOrderPaymentRequest,
     metadata?: Metadata,
   ): Promise<OrderPayment> | Observable<OrderPayment> | OrderPayment;
+
+  getOrderPayment(
+    request: GetOrderPaymentRequest,
+    metadata?: Metadata,
+  ): Promise<OrderPaymentStatus> | Observable<OrderPaymentStatus> | OrderPaymentStatus;
 }
 
 export function OrderServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["createOrder", "createOrderPayment"];
+    const grpcMethods: string[] = ["createOrder", "createOrderPayment", "getOrderPayment"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("OrderService", method)(constructor.prototype[method], method, descriptor);

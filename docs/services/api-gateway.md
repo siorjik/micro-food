@@ -2,7 +2,7 @@
 title: API Gateway
 service: '@food/api-gateway'
 status: implemented
-last_updated: 2026-08-18
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - apps/api-gateway/src/**
@@ -57,8 +57,8 @@ The Gateway does not:
 | ----------------- | ---------------------- | ------------------------------------------------------------------------- |
 | Auth Service      | `localhost:5051`       | Registration, login, refresh sessions, logout, and user updates           |
 | Catalog Service   | `localhost:5052`       | Categories, menu items, and menu reads                                    |
-| Order Service     | `localhost:5053`       | Order creation and payment initiation                                     |
-| Payment Service   | `localhost:5054`       | Stripe webhook signature verification                                     |
+| Order Service     | `localhost:5053`       | Order creation, payment initiation, and owned payment-status reads        |
+| Payment Service   | `localhost:5054`       | Stripe webhook verification and durable payment lifecycle                 |
 | Kitchen Service   | `localhost:5055`       | Role-protected kitchen-ticket reads                                       |
 | Redis             | No application default | Shared throttling counters and blocks                                     |
 | `@food/contracts` | Workspace package      | Protobuf files, generated gRPC types, roles, and token payload validation |
@@ -127,10 +127,11 @@ Every catalog route requires a bearer token.
 | ------ | --------------------------------- | -------------- | -------------------------------------------------------------- |
 | `POST` | `/api/v1/orders`                  | Bearer token   | Creates an order containing 1–100 requested item entries       |
 | `POST` | `/api/v1/orders/:orderId/payment` | Bearer token   | Returns the pending order's Stripe PaymentIntent client secret |
+| `GET`  | `/api/v1/orders/:orderId/payment` | Bearer token   | Returns the owned order's current payment lifecycle status     |
 
 Each requested order item requires a menu-item UUID and an integer quantity from 1 through 100. Prices and customer IDs are not accepted from the client.
 
-Payment initiation accepts only the order UUID. Order Service independently verifies the bearer token, ownership, pending status, and authoritative stored total before it asks Payment Service to create the PaymentIntent. The response contains `paymentIntentId`, `clientSecret`, and the current Stripe status; the client secret must only be used by the authenticated client to confirm that payment through Stripe.js.
+Payment initiation accepts only the order UUID. Order Service independently verifies the bearer token, ownership, pending status, and authoritative stored total before it asks Payment Service to create or retrieve the PaymentIntent. The response contains `paymentIntentId`, `clientSecret`, and the current Stripe status; the client secret must only be used by the authenticated client to confirm that payment through Stripe.js. The authenticated status route returns `orderId`, optional `paymentIntentId`, normalized provider status, retryability, and an optional safe failure code without exposing the client secret.
 
 ### Kitchen
 
@@ -149,7 +150,7 @@ Ticket responses contain `id`, `orderId`, `status`, `createdAt`, `updatedAt`, an
 | ------ | --------------------------------- | ---------------------------- | ------------------------------------------------ |
 | `POST` | `/api/v1/payments/stripe/webhook` | Stripe signature, downstream | Forwards the raw Stripe event to Payment Service |
 
-The route returns `200` only after Payment Service verifies the signature and publishes any managed payment-success event to RabbitMQ. A missing or invalid payload or signature returns `400`; Payment Service or RabbitMQ unavailability returns `503` so Stripe can retry. The response is `{ "received": true }` for a verified event.
+The route returns `200` after Payment Service verifies the signature and transactionally records a managed succeeded, failed, processing, or canceled event with its outbox message. A missing or invalid payload or signature returns `400`; Payment Service or PostgreSQL unavailability returns `503` so Stripe can retry. RabbitMQ publication happens asynchronously from the outbox. The response is `{ "received": true }` for a verified event.
 
 ## Request validation
 
@@ -271,15 +272,16 @@ Useful commands:
 pnpm --filter @food/api-gateway build
 pnpm --filter @food/api-gateway test
 pnpm test:e2e
+pnpm test:integration
 ```
 
 The Gateway logs completed requests with method, path, HTTP status, duration, and client IP. Responses below 400 use the normal log level, 4xx responses use warning, and 5xx responses use error.
 
 ## Testing
 
-Gateway E2E tests are the main integration coverage and run the real Gateway, Auth, Catalog, and Order applications against PostgreSQL and Redis. The root runner uses isolated database and service settings and includes safety checks for destructive cleanup.
+The fast Gateway E2E suite runs the real NestJS HTTP layer with in-memory Redis and gRPC client doubles. It verifies JWT authentication, payment routes, authorization metadata, raw Stripe webhook forwarding, and gRPC-to-HTTP error mapping without Docker or external services.
 
-Current E2E files cover registration, login, and catalog behavior. A dedicated order E2E suite is not currently present.
+The separate integration suite runs the real Gateway, Auth, Catalog, Order, and Payment applications against isolated PostgreSQL, Redis, and RabbitMQ. It covers registration, login, catalog, ordering, PaymentIntent reuse, failed and successful webhooks, payment status, outbox deduplication, and the paid-order transition. The root runner preserves safety checks for destructive cleanup.
 
 The package also declares a Jest unit-test command, but there are currently no matching unit tests under `apps/api-gateway/src`.
 
@@ -297,7 +299,7 @@ apps/api-gateway/
 │   ├── order/                     # Order routes and Order gRPC client
 │   ├── payment/                   # Stripe webhook ingress and Payment gRPC client
 │   └── throttling/                # Global Redis-backed throttling
-├── test/                          # Multi-service E2E suites and runner
+├── test/                          # Mocked Gateway E2E and multi-service integration suites
 └── package.json
 ```
 

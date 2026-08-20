@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { createConnection } from 'node:net'
 import { config } from 'dotenv'
 import pg from 'pg'
 
@@ -14,9 +15,13 @@ const redisUrl = process.env.E2E_REDIS_URL ?? 'redis://localhost:6379/15'
 const authGrpcUrl = process.env.E2E_AUTH_GRPC_URL ?? 'localhost:55051'
 const catalogGrpcUrl = process.env.E2E_CATALOG_GRPC_URL ?? 'localhost:55052'
 const orderGrpcUrl = process.env.E2E_ORDER_GRPC_URL ?? 'localhost:55053'
+const paymentGrpcUrl = process.env.E2E_PAYMENT_GRPC_URL ?? 'localhost:55054'
+const rabbitMqUrl = process.env.E2E_RABBITMQ_URL ?? 'amqp://micro_food:micro_food@localhost:5672/micro_food_e2e'
 
 assertTestDatabase(databaseUrl)
 assertTestRedisDatabase(redisUrl)
+assertTestRabbitMqVhost(rabbitMqUrl)
+await assertRabbitMqReachable(rabbitMqUrl)
 await ensureDatabaseExists(databaseUrl)
 
 const testEnvironment = {
@@ -25,7 +30,9 @@ const testEnvironment = {
   E2E_REDIS_URL: redisUrl,
   E2E_AUTH_GRPC_URL: authGrpcUrl,
   E2E_CATALOG_GRPC_URL: catalogGrpcUrl,
-  E2E_ORDER_GRPC_URL: orderGrpcUrl
+  E2E_ORDER_GRPC_URL: orderGrpcUrl,
+  E2E_PAYMENT_GRPC_URL: paymentGrpcUrl,
+  E2E_RABBITMQ_URL: rabbitMqUrl
 }
 
 runPnpm(['build'], testEnvironment)
@@ -41,7 +48,11 @@ runPnpm(['--filter', '@food/order-service', 'db:migrate'], {
   ...testEnvironment,
   DATABASE_URL: databaseUrl
 })
-runPnpm(['--filter', '@food/api-gateway', 'test:e2e'], testEnvironment)
+runPnpm(['--filter', '@food/payment-service', 'db:migrate'], {
+  ...testEnvironment,
+  DATABASE_URL: databaseUrl
+})
+runPnpm(['--filter', '@food/api-gateway', 'test:integration'], testEnvironment)
 
 async function ensureDatabaseExists(connectionString) {
   const targetUrl = new URL(connectionString)
@@ -106,6 +117,36 @@ function assertTestRedisDatabase(connectionString) {
 
   if (!Number.isSafeInteger(databaseNumber) || databaseNumber <= 0) {
     throw new Error('E2E_REDIS_URL must use a dedicated non-zero Redis database')
+  }
+}
+
+function assertRabbitMqReachable(connectionString) {
+  const url = new URL(connectionString)
+  const port = Number(url.port || '5672')
+
+  return new Promise((resolve, reject) => {
+    const socket = createConnection({ host: url.hostname, port })
+    const timer = setTimeout(() => {
+      socket.destroy()
+      reject(new Error(`E2E_RABBITMQ_URL is not reachable at ${url.hostname}:${port}`))
+    }, 3_000)
+
+    socket.once('connect', () => {
+      clearTimeout(timer)
+      socket.destroy()
+      resolve()
+    })
+    socket.once('error', () => {
+      clearTimeout(timer)
+      reject(new Error(`E2E_RABBITMQ_URL is not reachable at ${url.hostname}:${port}`))
+    })
+  })
+}
+
+function assertTestRabbitMqVhost(connectionString) {
+  const vhost = decodeURIComponent(new URL(connectionString).pathname.slice(1)).toLowerCase()
+  if (!vhost.includes('test') && !vhost.includes('e2e')) {
+    throw new Error('E2E_RABBITMQ_URL must use a dedicated vhost whose name contains "test" or "e2e"')
   }
 }
 

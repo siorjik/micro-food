@@ -1,6 +1,6 @@
 ---
 title: Configuration
-last_updated: 2026-08-19
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - apps/**/src/**
@@ -30,6 +30,7 @@ Compose overrides service listener and dependency addresses so containers use `p
 | `CATALOG_STUDIO_PORT`      | No       | `4984`                           | Catalog Drizzle Studio host port              |
 | `ORDER_STUDIO_PORT`        | No       | `4985`                           | Order Drizzle Studio host port                |
 | `KITCHEN_STUDIO_PORT`      | No       | `4986`                           | Kitchen Drizzle Studio host port              |
+| `PAYMENT_STUDIO_PORT`      | No       | `4987`                           | Payment Drizzle Studio host port              |
 | `POSTGRES_IMAGE`           | No       | `postgres:18-alpine`             | PostgreSQL image                              |
 | `POSTGRES_DB`              | No       | `micro_food`                     | Shared database name                          |
 | `POSTGRES_USER`            | No       | `micro_food`                     | Local PostgreSQL user                         |
@@ -105,10 +106,13 @@ JWT_AUDIENCE=micro-food-api
 
 ```dotenv
 PAYMENT_GRPC_URL=0.0.0.0:5054
+DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
 RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
 STRIPE_CURRENCY=usd
 STRIPE_SECRET_KEY=<stripe-secret-key>
 STRIPE_WEBHOOK_SECRET=<stripe-webhook-signing-secret>
+PAYMENT_EVENT_RETENTION_DAYS=30
+PAYMENT_CLEANUP_INTERVAL_HOURS=24
 ```
 
 ## Kitchen Service
@@ -127,32 +131,34 @@ JWT_AUDIENCE=micro-food-api
 
 ## Variable reference
 
-| Variable                       | Service scope                                | Required | Default                                            |
-| ------------------------------ | -------------------------------------------- | -------- | -------------------------------------------------- |
-| `PORT`                         | Gateway                                      | No       | `8080`                                             |
-| `AUTH_GRPC_URL`                | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
-| `CATALOG_GRPC_URL`             | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
-| `ORDER_GRPC_URL`               | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
-| `PAYMENT_GRPC_URL`             | Gateway and Order clients / Payment listener | No       | Context-specific `localhost:5054` / `0.0.0.0:5054` |
-| `KITCHEN_GRPC_URL`             | Gateway client / Kitchen listener            | No       | Context-specific `localhost:5055` / `0.0.0.0:5055` |
-| `DATABASE_URL`                 | Auth, Catalog, Order, Kitchen                | Yes      | —                                                  |
-| `RABBITMQ_URL`                 | Order, Payment, Kitchen                      | No       | `amqp://micro_food:micro_food@localhost:5672`      |
-| `REDIS_URL`                    | Gateway and Kitchen                          | Context  | Gateway: —; Kitchen: `redis://localhost:6379`      |
-| `KITCHEN_QUEUE_DELAY_MS`       | Kitchen                                      | No       | `5000`                                             |
-| `KITCHEN_PREPARATION_DELAY_MS` | Kitchen                                      | No       | `15000`                                            |
-| `JWT_ACCESS_PRIVATE`           | Auth only                                    | Yes      | —                                                  |
-| `JWT_ACCESS_PUBLIC`            | Gateway, Auth, Catalog, Order, Kitchen       | Yes      | —                                                  |
-| `ACCESS_TOKEN_TTL_SECONDS`     | Auth                                         | Yes      | —                                                  |
-| `REFRESH_TOKEN_TTL_SECONDS`    | Auth                                         | Yes      | —                                                  |
-| `JWT_ISSUER`                   | Gateway, Auth, Catalog, Order, Kitchen       | No       | `micro-food-auth`                                  |
-| `JWT_AUDIENCE`                 | Gateway, Auth, Catalog, Order, Kitchen       | No       | `micro-food-api`                                   |
-| `COOKIE_DOMAIN`                | Gateway                                      | No       | Host-only cookie                                   |
-| `THROTTLE_TTL_MS`              | Gateway                                      | No       | `60000`                                            |
-| `THROTTLE_LIMIT`               | Gateway                                      | No       | `100`                                              |
-| `THROTTLE_BLOCK_DURATION_MS`   | Gateway                                      | No       | `60000`                                            |
-| `STRIPE_SECRET_KEY`            | Payment                                      | Yes      | —                                                  |
-| `STRIPE_WEBHOOK_SECRET`        | Payment                                      | Yes      | —                                                  |
-| `STRIPE_CURRENCY`              | Payment                                      | No       | `usd`                                              |
+| Variable                         | Service scope                                | Required | Default                                            |
+| -------------------------------- | -------------------------------------------- | -------- | -------------------------------------------------- |
+| `PORT`                           | Gateway                                      | No       | `8080`                                             |
+| `AUTH_GRPC_URL`                  | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
+| `CATALOG_GRPC_URL`               | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
+| `ORDER_GRPC_URL`                 | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
+| `PAYMENT_GRPC_URL`               | Gateway and Order clients / Payment listener | No       | Context-specific `localhost:5054` / `0.0.0.0:5054` |
+| `KITCHEN_GRPC_URL`               | Gateway client / Kitchen listener            | No       | Context-specific `localhost:5055` / `0.0.0.0:5055` |
+| `DATABASE_URL`                   | Auth, Catalog, Order, Payment, Kitchen       | Yes      | —                                                  |
+| `RABBITMQ_URL`                   | Order, Payment, Kitchen                      | No       | `amqp://micro_food:micro_food@localhost:5672`      |
+| `REDIS_URL`                      | Gateway and Kitchen                          | Context  | Gateway: —; Kitchen: `redis://localhost:6379`      |
+| `KITCHEN_QUEUE_DELAY_MS`         | Kitchen                                      | No       | `5000`                                             |
+| `KITCHEN_PREPARATION_DELAY_MS`   | Kitchen                                      | No       | `15000`                                            |
+| `JWT_ACCESS_PRIVATE`             | Auth only                                    | Yes      | —                                                  |
+| `JWT_ACCESS_PUBLIC`              | Gateway, Auth, Catalog, Order, Kitchen       | Yes      | —                                                  |
+| `ACCESS_TOKEN_TTL_SECONDS`       | Auth                                         | Yes      | —                                                  |
+| `REFRESH_TOKEN_TTL_SECONDS`      | Auth                                         | Yes      | —                                                  |
+| `JWT_ISSUER`                     | Gateway, Auth, Catalog, Order, Kitchen       | No       | `micro-food-auth`                                  |
+| `JWT_AUDIENCE`                   | Gateway, Auth, Catalog, Order, Kitchen       | No       | `micro-food-api`                                   |
+| `COOKIE_DOMAIN`                  | Gateway                                      | No       | Host-only cookie                                   |
+| `THROTTLE_TTL_MS`                | Gateway                                      | No       | `60000`                                            |
+| `THROTTLE_LIMIT`                 | Gateway                                      | No       | `100`                                              |
+| `THROTTLE_BLOCK_DURATION_MS`     | Gateway                                      | No       | `60000`                                            |
+| `STRIPE_SECRET_KEY`              | Payment                                      | Yes      | —                                                  |
+| `STRIPE_WEBHOOK_SECRET`          | Payment                                      | Yes      | —                                                  |
+| `STRIPE_CURRENCY`                | Payment                                      | No       | `usd`                                              |
+| `PAYMENT_EVENT_RETENTION_DAYS`   | Payment                                      | No       | `30`                                               |
+| `PAYMENT_CLEANUP_INTERVAL_HOURS` | Payment                                      | No       | `24`                                               |
 
 ## JWT key requirements
 
@@ -168,4 +174,4 @@ Use `localhost` addresses when applications run directly on the development mach
 
 Use a Stripe test-mode API key and the signing secret for the exact local or Dashboard webhook endpoint during development. Both secrets belong only in Payment Service and must never be exposed to clients, other services, logs, or committed environment files. Stripe CLI and Dashboard endpoints use different signing secrets.
 
-`STRIPE_CURRENCY` must be a lowercase three-letter currency code and is owned by Payment Service; it is not included in gRPC requests or RabbitMQ events. Order, Payment, and Kitchen disable RabbitMQ connections under `NODE_ENV=test` so the existing E2E suite cannot publish into a developer queue. Kitchen also disables BullMQ in test mode.
+`STRIPE_CURRENCY` must be a lowercase three-letter currency code and is owned by Payment Service; it is not included in gRPC requests. Payment retention values must be positive integers. Cleanup removes only webhook records and published outbox messages older than the configured retention; payment rows and pending messages are preserved. Order, Payment, and Kitchen disable RabbitMQ connections under `NODE_ENV=test` unless the explicit test-only `RABBITMQ_ENABLED=true` override is present. The real-infrastructure integration setup uses that override with `E2E_RABBITMQ_URL`; the fast Gateway E2E suite uses in-memory client doubles and cannot publish into a developer queue. Kitchen also disables BullMQ in test mode.

@@ -5,6 +5,7 @@ package order.v1;
 service OrderService {
   rpc CreateOrder (CreateOrderRequest) returns (Order);
   rpc CreateOrderPayment (CreateOrderPaymentRequest) returns (OrderPayment);
+  rpc GetOrderPayment (GetOrderPaymentRequest) returns (OrderPaymentStatus);
 }
 
 message CreateOrderRequest {
@@ -20,10 +21,22 @@ message CreateOrderPaymentRequest {
   string order_id = 1;
 }
 
+message GetOrderPaymentRequest {
+  string order_id = 1;
+}
+
 message OrderPayment {
   string payment_intent_id = 1;
   string client_secret = 2;
   string status = 3;
+}
+
+message OrderPaymentStatus {
+  string order_id = 1;
+  optional string payment_intent_id = 2;
+  string status = 3;
+  bool retryable = 4;
+  optional string failure_code = 5;
 }
 
 message Order {

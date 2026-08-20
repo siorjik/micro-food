@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
-import type { Order as OrderResponse, OrderPayment } from '@food/contracts/order'
+import type { Order as OrderResponse, OrderPayment, OrderPaymentStatus } from '@food/contracts/order'
 import type { Order as OrderRecord, OrderItem as OrderItemRecord } from '../db/schema'
 import { OrderRepository } from '../repositories/order.repository'
 import { CatalogClientService } from './catalog-client.service'
@@ -87,17 +87,7 @@ export class OrderService {
   }
 
   async createOrderPayment(customerId: string, orderId: string): Promise<OrderPayment> {
-    if (!isUuid(orderId)) invalidArgument('Order ID must be a UUID')
-
-    const order = await this.orderRepository.findByIdAndCustomerId(orderId, customerId)
-
-    if (!order) {
-      throw new RpcException({ code: status.NOT_FOUND, message: 'Order not found' })
-    }
-
-    if (order.status !== 'pending') {
-      throw new RpcException({ code: status.FAILED_PRECONDITION, message: 'Only pending orders can be paid' })
-    }
+    const order = await this.getPayableOrder(customerId, orderId)
 
     parseStoredMoney(order.totalAmount)
     this.logger.log(`💳 Requesting PaymentIntent orderId=${order.id} total=${order.totalAmount}`)
@@ -108,6 +98,27 @@ export class OrderService {
     )
 
     return payment
+  }
+
+  async getOrderPayment(customerId: string, orderId: string): Promise<OrderPaymentStatus> {
+    await this.getPayableOrder(customerId, orderId, false)
+    return this.paymentClient.getPayment(orderId)
+  }
+
+  private async getPayableOrder(customerId: string, orderId: string, requirePending = true): Promise<OrderRecord> {
+    if (!isUuid(orderId)) invalidArgument('Order ID must be a UUID')
+
+    const order = await this.orderRepository.findByIdAndCustomerId(orderId, customerId)
+
+    if (!order) {
+      throw new RpcException({ code: status.NOT_FOUND, message: 'Order not found' })
+    }
+
+    if (requirePending && order.status !== 'pending') {
+      throw new RpcException({ code: status.FAILED_PRECONDITION, message: 'Only pending orders can be paid' })
+    }
+
+    return order
   }
 }
 

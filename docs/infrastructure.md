@@ -1,6 +1,6 @@
 ---
 title: Infrastructure
-last_updated: 2026-08-19
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - compose.yaml
@@ -23,7 +23,7 @@ doc_sync:
 
 # Infrastructure
 
-The root Compose stack runs PostgreSQL, Redis, RabbitMQ, all six applications, four one-shot migration jobs, and an optional catalog seed job on the shared `micro_food` network. Only the Gateway and infrastructure development ports are published to `127.0.0.1`; application gRPC listeners remain internal.
+The root Compose stack runs PostgreSQL, Redis, RabbitMQ, all six applications, five one-shot migration jobs, and an optional catalog seed job on the shared `micro_food` network. Only the Gateway and infrastructure development ports are published to `127.0.0.1`; application gRPC listeners remain internal.
 
 ## Commands
 
@@ -42,7 +42,7 @@ pnpm infra:logs
 pnpm infra:down
 ```
 
-`compose:up` builds with one operation at a time, runs migrations before database-owning applications, starts the full stack, and waits for Gateway health. `compose:studio` starts the four Studio profile services and their PostgreSQL and migration dependencies; `compose:studio:stop` stops only those UIs. `infra:up` starts only PostgreSQL, Redis, and RabbitMQ for host-based development. Both down commands retain named volumes. Run `docker compose down --volumes` only when intentionally deleting all local data.
+`compose:up` builds with one operation at a time, runs migrations before database-owning applications, starts the full stack, and waits for Gateway health. `compose:studio` starts the five Studio profile services and their PostgreSQL and migration dependencies; `compose:studio:stop` stops only those UIs. `infra:up` starts only PostgreSQL, Redis, and RabbitMQ for host-based development. Both down commands retain named volumes. Run `docker compose down --volumes` only when intentionally deleting all local data.
 
 ## Connections
 
@@ -70,22 +70,22 @@ Changing a published host port does not affect container-to-container addresses.
 
 Each runnable workspace has a multi-stage Dockerfile. A shared cached build compiles all workspaces, then creates production deployments for each application. Runtime containers run as the unprivileged `node` user. The Docker build context excludes Git data, dependencies, build output, logs, and every ignored `.env` secret file.
 
-Auth, Catalog, Order, and Kitchen migrations run as one-shot Compose services after PostgreSQL becomes healthy. Each owning application waits for its migration job to complete successfully. `catalog-seed` is under the `tools` profile and runs explicitly through `pnpm compose:seed`; it is safe to repeat.
+Auth, Catalog, Order, Payment, and Kitchen migrations run as one-shot Compose services after PostgreSQL becomes healthy. Each owning application waits for its migration job to complete successfully. `catalog-seed` is under the `tools` profile and runs explicitly through `pnpm compose:seed`; it is safe to repeat.
 
 The Gateway health check calls `/api/v1/auth/check`, so `pnpm compose:up` verifies both the public HTTP process and its Auth gRPC dependency before succeeding. Other services fail fast on their required startup connections and use `unless-stopped` restarts.
 
-Drizzle Studio services are opt-in through the `studio` profile and bind only to `127.0.0.1`. Auth, Catalog, Order, and Kitchen use host ports `4983` through `4986` by default. Each Studio instance uses its owning Drizzle configuration and waits for that service's migration job before starting.
+Drizzle Studio services are opt-in through the `studio` profile and bind only to `127.0.0.1`. Auth, Catalog, Order, Kitchen, and Payment use host ports `4983` through `4987` by default. Each Studio instance uses its owning Drizzle configuration and waits for that service's migration job before starting.
 
 ## Current application usage
 
-- Auth, Catalog, Order, and Kitchen connect directly to PostgreSQL.
+- Auth, Catalog, Order, Payment, and Kitchen connect directly to PostgreSQL.
 - API Gateway connects to Redis for shared throttling state.
 - Kitchen uses BullMQ on Redis for delayed preparation simulation jobs.
 - `@food/redis` manages the Redis client lifecycle and graceful shutdown.
-- Order and Payment use RabbitMQ through `@food/messaging` for `payment.succeeded.v1` delivery; Order and Kitchen use it for `order.paid.v1` delivery.
+- Payment publishes succeeded, failed, processing, and canceled lifecycle events from its PostgreSQL outbox. Order consumes `payment.succeeded.v1`; Order and Kitchen use RabbitMQ for `order.paid.v1` delivery.
 - Order retries failed payment-success messages three times, then routes them to `order.payment-succeeded.v1.dead`.
-- `@food/messaging` supplies the generic connection, confirmed publisher, and retrying consumer. Payment owns publication while Order owns the queue, binding, and retry configuration.
-- API Gateway receives Stripe webhook HTTPS requests and forwards them to Payment Service over gRPC for signature verification and event publication.
+- `@food/messaging` supplies the generic connection, confirmed publisher, and retrying consumer. Payment owns its transactional outbox and publication while Order owns the queue, binding, and retry configuration.
+- API Gateway receives Stripe webhook HTTPS requests and forwards them to Payment Service over gRPC for signature verification and transactional persistence. Payment's outbox publishes independently.
 - Order calls Payment over gRPC, and Payment uses Stripe as an external HTTPS dependency for PaymentIntent creation.
 
 Feature-specific Redis behavior belongs outside `@food/redis`. The package provides generic connection infrastructure, Gateway owns throttling, and Kitchen owns its BullMQ queues and worker configuration.

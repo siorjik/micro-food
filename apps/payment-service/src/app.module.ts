@@ -9,7 +9,7 @@ import { PaymentModule } from './payment/payment.module'
     RabbitMqModule.register({
       url: process.env.RABBITMQ_URL ?? 'amqp://micro_food:micro_food@localhost:5672',
       serviceName: 'payment-service',
-      enabled: process.env.NODE_ENV !== 'test'
+      enabled: process.env.NODE_ENV !== 'test' || process.env.RABBITMQ_ENABLED === 'true'
     }),
     PaymentModule
   ]

@@ -30,6 +30,18 @@ export interface CreatePaymentIntentResponse {
   status: string;
 }
 
+export interface GetPaymentRequest {
+  orderId: string;
+}
+
+export interface Payment {
+  orderId: string;
+  paymentIntentId?: string | undefined;
+  status: string;
+  retryable: boolean;
+  failureCode?: string | undefined;
+}
+
 export interface HandleStripeWebhookRequest {
   payload: Uint8Array;
   signature: string;
@@ -49,6 +61,8 @@ export interface PaymentServiceClient {
     metadata?: Metadata,
   ): Observable<CreatePaymentIntentResponse>;
 
+  getPayment(request: GetPaymentRequest, metadata?: Metadata): Observable<Payment>;
+
   handleStripeWebhook(
     request: HandleStripeWebhookRequest,
     metadata?: Metadata,
@@ -63,6 +77,8 @@ export interface PaymentServiceController {
     metadata?: Metadata,
   ): Promise<CreatePaymentIntentResponse> | Observable<CreatePaymentIntentResponse> | CreatePaymentIntentResponse;
 
+  getPayment(request: GetPaymentRequest, metadata?: Metadata): Promise<Payment> | Observable<Payment> | Payment;
+
   handleStripeWebhook(
     request: HandleStripeWebhookRequest,
     metadata?: Metadata,
@@ -71,7 +87,7 @@ export interface PaymentServiceController {
 
 export function PaymentServiceControllerMethods() {
   return function (constructor: Function) {
-    const grpcMethods: string[] = ["check", "createPaymentIntent", "handleStripeWebhook"];
+    const grpcMethods: string[] = ["check", "createPaymentIntent", "getPayment", "handleStripeWebhook"];
     for (const method of grpcMethods) {
       const descriptor: any = Reflect.getOwnPropertyDescriptor(constructor.prototype, method);
       GrpcMethod("PaymentService", method)(constructor.prototype[method], method, descriptor);

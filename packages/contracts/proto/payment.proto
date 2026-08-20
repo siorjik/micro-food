@@ -5,6 +5,7 @@ package payment.v1;
 service PaymentService {
   rpc Check (CheckRequest) returns (CheckResponse);
   rpc CreatePaymentIntent (CreatePaymentIntentRequest) returns (CreatePaymentIntentResponse);
+  rpc GetPayment (GetPaymentRequest) returns (Payment);
   rpc HandleStripeWebhook (HandleStripeWebhookRequest) returns (HandleStripeWebhookResponse);
 }
 
@@ -24,6 +25,18 @@ message CreatePaymentIntentResponse {
   string payment_intent_id = 1;
   string client_secret = 2;
   string status = 3;
+}
+
+message GetPaymentRequest {
+  string order_id = 1;
+}
+
+message Payment {
+  string order_id = 1;
+  optional string payment_intent_id = 2;
+  string status = 3;
+  bool retryable = 4;
+  optional string failure_code = 5;
 }
 
 message HandleStripeWebhookRequest {

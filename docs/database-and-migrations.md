@@ -1,6 +1,6 @@
 ---
 title: Database and Migrations
-last_updated: 2026-08-19
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - apps/*/src/db/**
@@ -16,16 +16,17 @@ doc_sync:
 
 # Database and migrations
 
-Auth, Catalog, Order, and Kitchen use PostgreSQL through Drizzle ORM. They share a database but exclusively own separate schemas.
+Auth, Catalog, Order, Payment, and Kitchen use PostgreSQL through Drizzle ORM. They share a database but exclusively own separate schemas.
 
 ## Ownership
 
-| Service         | Schema    | Tables                     |
-| --------------- | --------- | -------------------------- |
-| Auth Service    | `auth`    | `users`, `sessions`        |
-| Catalog Service | `catalog` | `categories`, `menu_items` |
-| Order Service   | `orders`  | `orders`, `order_items`    |
-| Kitchen Service | `kitchen` | `kitchen_tickets`          |
+| Service         | Schema    | Tables                                        |
+| --------------- | --------- | --------------------------------------------- |
+| Auth Service    | `auth`    | `users`, `sessions`                           |
+| Catalog Service | `catalog` | `categories`, `menu_items`                    |
+| Order Service   | `orders`  | `orders`, `order_items`                       |
+| Payment Service | `payment` | `payments`, `stripe_webhook_events`, `outbox` |
+| Kitchen Service | `kitchen` | `kitchen_tickets`                             |
 
 A service must not import another service's schema definitions or query its tables. Cross-domain data is obtained through explicit contracts. There are no foreign keys across schemas: `orders.customer_id`, `order_items.menu_item_id`, and `kitchen_tickets.order_id` are external identity references, not database constraints.
 
@@ -43,12 +44,13 @@ Run migrations for all owning services:
 pnpm --filter @food/auth-service db:migrate
 pnpm --filter @food/catalog-service db:migrate
 pnpm --filter @food/order-service db:migrate
+pnpm --filter @food/payment-service db:migrate
 pnpm --filter @food/kitchen-service db:migrate
 ```
 
-Run them before starting code that depends on new schema changes. Catalog, Order, and Kitchen store Drizzle migration history in their owned schemas. Auth uses the current Drizzle default migration-history configuration.
+Run them before starting code that depends on new schema changes. Catalog, Order, Payment, and Kitchen store Drizzle migration history in their owned schemas. Auth uses the current Drizzle default migration-history configuration.
 
-The full Compose workflow applies these same commands through the `auth-migrate`, `catalog-migrate`, `order-migrate`, and `kitchen-migrate` one-shot services. Database-owning application containers start only after their migration job exits successfully.
+The full Compose workflow applies these same commands through the `auth-migrate`, `catalog-migrate`, `order-migrate`, `payment-migrate`, and `kitchen-migrate` one-shot services. Database-owning application containers start only after their migration job exits successfully.
 
 ## Generating migrations
 
@@ -56,10 +58,11 @@ The full Compose workflow applies these same commands through the `auth-migrate`
 pnpm --filter @food/auth-service db:generate <migration-name>
 pnpm --filter @food/catalog-service db:generate <migration-name>
 pnpm --filter @food/order-service db:generate <migration-name>
+pnpm --filter @food/payment-service db:generate <migration-name>
 pnpm --filter @food/kitchen-service db:generate <migration-name>
 ```
 
-Auth generation uses `--custom`; the generated SQL file must be filled manually. Catalog, Order, and Kitchen use schema-diff generation. Always inspect generated SQL and metadata before applying or committing it.
+Auth generation uses `--custom`; the generated SQL file must be filled manually. Catalog, Order, Payment, and Kitchen use schema-diff generation. Always inspect generated SQL and metadata before applying or committing it.
 
 Do not edit an already-applied migration to represent a new change. Add a new migration so existing environments can advance safely.
 
@@ -68,6 +71,7 @@ Do not edit an already-applied migration to represent a new change. Add a new mi
 - Auth refresh rotation performs a conditional hash replacement to prevent competing reuse.
 - Catalog seed inserts categories and items in one transaction.
 - Order creation inserts the order and all order items in one transaction.
+- Payment creation reserves one record per order before calling Stripe. Webhook receipt, lifecycle transition, provider-event deduplication, and outbox insertion share one transaction.
 - Order payment reconciliation conditionally changes only a matching `pending` order to `paid`; a repeated matching success is accepted without another transition.
 - Kitchen tickets default to `queued`; a unique `order_id` makes RabbitMQ redelivery idempotent. BullMQ simulation jobs conditionally populate `started_at` and `ready_at` during lifecycle transitions.
 - Database checks reinforce normalized auth values, valid names, non-negative prices, positive quantities, and valid session timestamps.
@@ -88,12 +92,13 @@ The first command seeds a host-configured Catalog Service; the second runs the s
 pnpm --filter @food/auth-service db:studio
 pnpm --filter @food/catalog-service db:studio
 pnpm --filter @food/order-service db:studio
+pnpm --filter @food/payment-service db:studio
 pnpm --filter @food/kitchen-service db:studio
 ```
 
 Use the owning service's environment and inspect only the relevant schema when making domain changes.
 
-For the Compose database, start all four isolated Studio instances with:
+For the Compose database, start all five isolated Studio instances with:
 
 ```bash
 pnpm compose:studio
@@ -105,5 +110,6 @@ pnpm compose:studio
 | Catalog | `4984`       | [Catalog Studio](https://local.drizzle.studio?host=127.0.0.1&port=4984) |
 | Order   | `4985`       | [Order Studio](https://local.drizzle.studio?host=127.0.0.1&port=4985)   |
 | Kitchen | `4986`       | [Kitchen Studio](https://local.drizzle.studio?host=127.0.0.1&port=4986) |
+| Payment | `4987`       | [Payment Studio](https://local.drizzle.studio?host=127.0.0.1&port=4987) |
 
 The command starts PostgreSQL when needed, applies each owner's migrations, and waits for all Studio health checks. Drizzle's hosted local UI uses the selected link to connect to the matching backend on your machine. The `host` and `port` query parameters must remain separate. Override a published port in the root `.env` and use the same value in the link's `port` query parameter. Run `pnpm compose:studio:stop` to stop only Studio; PostgreSQL and its named volume remain available.

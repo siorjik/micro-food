@@ -152,6 +152,25 @@ services:
     networks:
       - micro_food
 
+  payment-migrate:
+    build:
+      context: .
+      dockerfile: apps/payment-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    env_file:
+      - apps/payment-service/.env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/payment-service', 'db:migrate']
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: 'no'
+    networks:
+      - micro_food
+
   auth-studio:
     profiles: ['studio']
     build:
@@ -260,6 +279,33 @@ services:
     networks:
       - micro_food
 
+  payment-studio:
+    profiles: ['studio']
+    build:
+      context: .
+      dockerfile: apps/payment-service/Dockerfile
+      target: build
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:24-bookworm-slim}
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
+    command: ['pnpm', '--filter', '@food/payment-service', 'db:studio', '--host', '0.0.0.0', '--port', '4983']
+    ports:
+      - '127.0.0.1:${PAYMENT_STUDIO_PORT:-4987}:4983'
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4983').catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    depends_on:
+      payment-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    init: true
+    networks:
+      - micro_food
+
   auth-service:
     build:
       context: .
@@ -311,8 +357,11 @@ services:
     environment:
       NODE_ENV: production
       PAYMENT_GRPC_URL: 0.0.0.0:5054
+      DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
       RABBITMQ_URL: amqp://${RABBITMQ_DEFAULT_USER:-micro_food}:${RABBITMQ_DEFAULT_PASS:-micro_food}@rabbitmq:5672
     depends_on:
+      payment-migrate:
+        condition: service_completed_successfully
       rabbitmq:
         condition: service_healthy
     restart: unless-stopped

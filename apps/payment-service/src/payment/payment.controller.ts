@@ -7,11 +7,14 @@ import {
   type CreatePaymentIntentResponse,
   type HandleStripeWebhookRequest,
   type HandleStripeWebhookResponse,
+  type GetPaymentRequest,
+  type Payment,
   type PaymentServiceController,
   PaymentServiceControllerMethods
 } from '@food/contracts/payment'
 import { StripePaymentService } from './stripe-payment.service'
 import { StripeWebhookService } from './stripe-webhook.service'
+import { PaymentRepository } from '../repositories/payment.repository'
 
 @Controller()
 @PaymentServiceControllerMethods()
@@ -20,7 +23,8 @@ export class PaymentController implements PaymentServiceController {
 
   constructor(
     private readonly stripePaymentService: StripePaymentService,
-    private readonly stripeWebhookService: StripeWebhookService
+    private readonly stripeWebhookService: StripeWebhookService,
+    private readonly paymentRepository: PaymentRepository
   ) {}
 
   check(): CheckResponse {
@@ -33,8 +37,7 @@ export class PaymentController implements PaymentServiceController {
 
       const paymentIntent = await this.stripePaymentService.createPaymentIntent({
         amountCents: parseMoney(request.amount),
-        orderId: request.orderId,
-        idempotencyKey: `order:${request.orderId}:payment-intent:v1`
+        orderId: request.orderId
       })
 
       if (!paymentIntent.clientSecret) {
@@ -62,6 +65,19 @@ export class PaymentController implements PaymentServiceController {
 
       this.logger.error(`❌ Stripe PaymentIntent creation failed orderId=${request.orderId}`)
       throw new RpcException({ code: status.UNAVAILABLE, message: 'Stripe payment creation failed' })
+    }
+  }
+
+  async getPayment(request: GetPaymentRequest): Promise<Payment> {
+    const payment = await this.paymentRepository.getPayment(request.orderId)
+    if (!payment) throw new RpcException({ code: status.NOT_FOUND, message: 'Payment not found' })
+
+    return {
+      orderId: payment.orderId,
+      paymentIntentId: payment.stripePaymentIntentId ?? undefined,
+      status: payment.status,
+      retryable: payment.status === 'requires_payment_method',
+      failureCode: payment.failureCode ?? undefined
     }
   }
 

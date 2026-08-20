@@ -1,6 +1,6 @@
 ---
 title: gRPC Contracts
-last_updated: 2026-08-18
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - packages/contracts/proto/**
@@ -16,17 +16,17 @@ doc_sync:
 
 # gRPC contracts
 
-`@food/contracts` is the public gRPC interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually. RabbitMQ event contracts such as `payment.succeeded.v1` and `order.paid.v1` are exported separately by `@food/messaging`.
+`@food/contracts` is the public gRPC interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually. RabbitMQ event contracts such as the payment lifecycle events and `order.paid.v1` are exported separately by `@food/messaging`.
 
 ## Contract files
 
-| File            | Package      | Service                                           |
-| --------------- | ------------ | ------------------------------------------------- |
-| `auth.proto`    | `auth.v1`    | Registration, tokens, sessions, and user updates  |
-| `catalog.proto` | `catalog.v1` | Categories, menu items, and menu reads            |
-| `kitchen.proto` | `kitchen.v1` | Kitchen health and ticket reads                   |
-| `order.proto`   | `order.v1`   | Order creation, payment initiation, and snapshots |
-| `payment.proto` | `payment.v1` | PaymentIntent creation and webhook verification   |
+| File            | Package      | Service                                                  |
+| --------------- | ------------ | -------------------------------------------------------- |
+| `auth.proto`    | `auth.v1`    | Registration, tokens, sessions, and user updates         |
+| `catalog.proto` | `catalog.v1` | Categories, menu items, and menu reads                   |
+| `kitchen.proto` | `kitchen.v1` | Kitchen health and ticket reads                          |
+| `order.proto`   | `order.v1`   | Order creation, payment initiation/status, and snapshots |
+| `payment.proto` | `payment.v1` | PaymentIntent creation/status and webhook verification   |
 
 The package also owns hand-written shared access-token validation and user-role definitions.
 

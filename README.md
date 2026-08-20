@@ -1,6 +1,6 @@
 ---
 title: Micro Food
-last_updated: 2026-08-19
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - docs/README.md
@@ -26,7 +26,7 @@ HTTP client
         -> Catalog Service -> catalog PostgreSQL schema
         -> Order Service   -> orders PostgreSQL schema
              -> Catalog Service
-             -> Payment Service -> Stripe API
+             -> Payment Service -> payment PostgreSQL schema -> Stripe API
         -> Kitchen Service -> kitchen PostgreSQL schema
 
 Stripe webhook -> API Gateway -> Payment Service -> RabbitMQ -> Order Service
@@ -41,7 +41,7 @@ API Gateway -> Redis throttling
 | `@food/auth-service`    | Users, JWTs, and refresh sessions      | `localhost:5051`               |
 | `@food/catalog-service` | Categories and menu items              | `localhost:5052`               |
 | `@food/order-service`   | Order creation and persistence         | `localhost:5053`               |
-| `@food/payment-service` | Stripe PaymentIntent integration       | `localhost:5054`               |
+| `@food/payment-service` | Stripe and durable payment lifecycle   | `localhost:5054`               |
 | `@food/kitchen-service` | Kitchen tickets and preparation state  | `localhost:5055`               |
 | `@food/contracts`       | Shared protobuf contracts and types    | Library                        |
 | `@food/messaging`       | Shared RabbitMQ infrastructure         | Library                        |
@@ -66,7 +66,7 @@ pnpm compose:seed
 
 Compose starts PostgreSQL, Redis, RabbitMQ, the six applications, and one-shot migration containers. The seed command adds the idempotent starter catalog. Verify the Gateway at [http://localhost:8080/api/v1/auth/check](http://localhost:8080/api/v1/auth/check); Swagger UI is at [http://localhost:8080/docs](http://localhost:8080/docs).
 
-Start containerized Drizzle Studio instances for all four owned database schemas with `pnpm compose:studio`. Open Auth, Catalog, Order, or Kitchen through the links in [Database and migrations](docs/database-and-migrations.md). Stop the Studio containers with `pnpm compose:studio:stop`.
+Start containerized Drizzle Studio instances for all five owned database schemas with `pnpm compose:studio`. Open Auth, Catalog, Order, Payment, or Kitchen through the links in [Database and migrations](docs/database-and-migrations.md). Stop the Studio containers with `pnpm compose:studio:stop`.
 
 For host-based application development, start only the infrastructure and then use the existing development runner:
 
@@ -74,6 +74,24 @@ For host-based application development, start only the infrastructure and then u
 pnpm infra:up
 pnpm dev
 ```
+
+## Remove local Docker data
+
+The following command is destructive. It stops this Compose project and permanently removes its containers, locally built service images, orphaned containers, and PostgreSQL, Redis, and RabbitMQ volumes:
+
+```bash
+docker compose down --volumes --remove-orphans --rmi local
+```
+
+Use it only when you intentionally want a completely fresh local stack. The database, queues, sessions, and other persisted development data cannot be recovered afterward. It does not prune Docker build cache or resources belonging to other Compose projects.
+
+To also remove all unused Docker build cache, run the following separately:
+
+```bash
+docker builder prune --all --force
+```
+
+Unlike the Compose command, build-cache cleanup is global: it removes unused cache shared by every local Docker project, so subsequent builds may need to download dependencies and rebuild every layer.
 
 ## Test a payment with Swagger
 
@@ -106,7 +124,7 @@ Until a client application integrates Stripe.js, use Swagger for the application
      -c "SELECT id, status, total_amount, updated_at FROM orders.orders WHERE id = '<order-id>';"
    ```
 
-Seeing several successful Stripe webhook requests is normal. Payment Service publishes only `payment_intent.succeeded` to RabbitMQ, and Order Service usually consumes it before the RabbitMQ dashboard refreshes. Do not commit or log the returned `clientSecret`.
+Seeing several successful Stripe webhook requests is normal. Payment Service deduplicates Stripe event IDs and publishes managed lifecycle events through its transactional outbox; Order consumes `payment.succeeded.v1`. Do not commit or log the returned `clientSecret`.
 
 ## Documentation
 
@@ -128,25 +146,26 @@ The [documentation index](docs/README.md) is the canonical guide.
 
 ## Common commands
 
-| Command               | Purpose                                |
-| --------------------- | -------------------------------------- |
-| `pnpm compose:up`     | Build and start the complete stack     |
-| `pnpm compose:seed`   | Seed the containerized starter catalog |
-| `pnpm compose:logs`   | Follow complete-stack container logs   |
-| `pnpm compose:down`   | Stop the complete stack                |
-| `pnpm compose:studio` | Start all four Drizzle Studio UIs      |
-| `pnpm dev`            | Start all applications and Stripe CLI  |
-| `pnpm dev:apps`       | Start applications without Stripe CLI  |
-| `pnpm dev:payments`   | Start Gateway, Payment, and Stripe CLI |
-| `pnpm dev:kitchen`    | Start Kitchen Service                  |
-| `pnpm build`          | Build every workspace                  |
-| `pnpm test`           | Run declared workspace unit tests      |
-| `pnpm test:e2e`       | Run the multi-service E2E suite        |
-| `pnpm docs:check`     | Validate docs and report triggers      |
-| `pnpm lint`           | Run workspace linters                  |
-| `pnpm lint:fix`       | Apply workspace lint fixes             |
-| `pnpm format:check`   | Check repository formatting            |
-| `pnpm infra:up`       | Start only PostgreSQL, Redis, RabbitMQ |
-| `pnpm infra:down`     | Stop local infrastructure              |
+| Command                 | Purpose                                |
+| ----------------------- | -------------------------------------- |
+| `pnpm compose:up`       | Build and start the complete stack     |
+| `pnpm compose:seed`     | Seed the containerized starter catalog |
+| `pnpm compose:logs`     | Follow complete-stack container logs   |
+| `pnpm compose:down`     | Stop the complete stack                |
+| `pnpm compose:studio`   | Start all five Drizzle Studio UIs      |
+| `pnpm dev`              | Start all applications and Stripe CLI  |
+| `pnpm dev:apps`         | Start applications without Stripe CLI  |
+| `pnpm dev:payments`     | Start Gateway, Payment, and Stripe CLI |
+| `pnpm dev:kitchen`      | Start Kitchen Service                  |
+| `pnpm build`            | Build every workspace                  |
+| `pnpm test`             | Run declared workspace unit tests      |
+| `pnpm test:e2e`         | Run fast Gateway E2E tests with mocks  |
+| `pnpm test:integration` | Run the real-infrastructure suite      |
+| `pnpm docs:check`       | Validate docs and report triggers      |
+| `pnpm lint`             | Run workspace linters                  |
+| `pnpm lint:fix`         | Apply workspace lint fixes             |
+| `pnpm format:check`     | Check repository formatting            |
+| `pnpm infra:up`         | Start only PostgreSQL, Redis, RabbitMQ |
+| `pnpm infra:down`       | Stop local infrastructure              |
 
 New runnable services belong under `apps/`; shared contracts and runtime libraries belong under `packages/`.

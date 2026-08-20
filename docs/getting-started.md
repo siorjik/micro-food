@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-last_updated: 2026-08-19
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - package.json
@@ -43,7 +43,7 @@ cp .env.example .env
 
 Create the six service-local `.env` files listed under [Configure applications](#configure-applications). Compose loads JWT and Stripe credentials from those files, then overrides host-oriented database, Redis, RabbitMQ, and gRPC addresses with service names on the Compose network.
 
-Build the application images, apply all four database migration sets, and start the entire system:
+Build the application images, apply all five database migration sets, and start the entire system:
 
 ```bash
 pnpm compose:up
@@ -67,7 +67,7 @@ Start Drizzle Studio for every database-owning service:
 pnpm compose:studio
 ```
 
-The command starts PostgreSQL, applies migrations, and exposes four local Studio backends on ports `4983` through `4986`. Open them through the owner-specific links in [Database and migrations](database-and-migrations.md#drizzle-studio). Run `pnpm compose:studio:stop` to stop only these four Studio containers while retaining PostgreSQL and its data.
+The command starts PostgreSQL, applies migrations, and exposes five local Studio backends on ports `4983` through `4987`. Open them through the owner-specific links in [Database and migrations](database-and-migrations.md#drizzle-studio). Run `pnpm compose:studio:stop` to stop only these five Studio containers while retaining PostgreSQL and its data.
 
 If a default published port is already occupied, change its root `.env` value. Internal container ports and application addresses do not change.
 
@@ -100,6 +100,7 @@ Use the tables and examples in [Configuration](configuration.md). Gateway, Auth,
 pnpm --filter @food/auth-service db:migrate
 pnpm --filter @food/catalog-service db:migrate
 pnpm --filter @food/order-service db:migrate
+pnpm --filter @food/payment-service db:migrate
 pnpm --filter @food/kitchen-service db:migrate
 ```
 
@@ -164,15 +165,16 @@ Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/do
 | `pnpm compose:seed`        | Seed the containerized catalog idempotently                             |
 | `pnpm compose:logs`        | Follow logs for the complete stack                                      |
 | `pnpm compose:down`        | Stop the complete stack without deleting volumes                        |
-| `pnpm compose:studio`      | Start and wait for all four containerized Drizzle Studio instances      |
-| `pnpm compose:studio:stop` | Stop the four Drizzle Studio containers                                 |
+| `pnpm compose:studio`      | Start and wait for all five containerized Drizzle Studio instances      |
+| `pnpm compose:studio:stop` | Stop the five Drizzle Studio containers                                 |
 | `pnpm dev`                 | Run all applications and local Stripe webhook forwarding                |
 | `pnpm dev:apps`            | Run all applications without Stripe webhook forwarding                  |
 | `pnpm dev:payments`        | Run Gateway, Payment Service, and local Stripe webhook forwarding       |
 | `pnpm dev:kitchen`         | Run Kitchen Service                                                     |
 | `pnpm build`               | Build every workspace                                                   |
 | `pnpm test`                | Run declared workspace unit tests; currently fails where no tests exist |
-| `pnpm test:e2e`            | Run the multi-service E2E suite                                         |
+| `pnpm test:e2e`            | Run fast Gateway E2E tests with mocked infrastructure                   |
+| `pnpm test:integration`    | Run the multi-service suite with PostgreSQL, Redis, and RabbitMQ        |
 | `pnpm docs:check`          | Validate documentation and report triggered review targets              |
 | `pnpm lint`                | Run workspace linters without changing files                            |
 | `pnpm lint:fix`            | Apply automatic workspace lint fixes                                    |

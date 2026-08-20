@@ -1,6 +1,6 @@
 ---
 title: Architecture
-last_updated: 2026-08-18
+last_updated: 2026-08-20
 doc_sync:
   triggers:
     - apps/**/src/**
@@ -25,7 +25,7 @@ Micro Food is a NestJS backend organized as a pnpm monorepo. External clients us
 | `@food/auth-service`    | gRPC service     | Users, credentials, JWTs, refresh sessions                                     | PostgreSQL `auth` schema    |
 | `@food/catalog-service` | gRPC service     | Categories, menu items, availability                                           | PostgreSQL `catalog` schema |
 | `@food/order-service`   | gRPC service     | Checkout, payment initiation, order persistence, paid-state transitions        | PostgreSQL `orders` schema  |
-| `@food/payment-service` | gRPC service     | Stripe client ownership, PaymentIntent creation, webhook verification          | None                        |
+| `@food/payment-service` | gRPC service     | Stripe integration, durable payment state, webhook inbox, and event outbox     | PostgreSQL `payment` schema |
 | `@food/kitchen-service` | gRPC service     | Kitchen tickets and preparation state                                          | PostgreSQL `kitchen` schema |
 | `@food/contracts`       | Shared library   | Protobuf definitions, generated NestJS types, token/role types                 | None                        |
 | `@food/messaging`       | Shared library   | Generic RabbitMQ connection, publishing, consumption/retry, and event shapes   | None                        |
@@ -58,7 +58,7 @@ API Gateway -----> Kitchen Service -----> kitchen schema
        |
        +-----------> BullMQ / Redis (simulated preparation delays)
 
-Order Service -----> Payment Service -----> Stripe API
+Order Service -----> Payment Service -----> payment schema -----> Stripe API
 
 Stripe webhook -----> API Gateway -----> Payment Service -----> RabbitMQ -----> Order Service
                                                                                  |
@@ -67,13 +67,13 @@ Stripe webhook -----> API Gateway -----> Payment Service -----> RabbitMQ -----> 
 
 All services currently share one PostgreSQL database server and database, but schema ownership is exclusive. Services must not query another service's schema directly. Order Service obtains catalog data through gRPC and stores checkout snapshots rather than joining Catalog tables.
 
-Payment Service owns the Stripe SDK, API secret key, and webhook signing secret. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature before Gateway acknowledges the delivery.
+Payment Service owns the Stripe SDK, API secret key, webhook signing secret, and durable mapping between orders and Stripe PaymentIntents. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature and transactionally records managed lifecycle events before Gateway acknowledges the delivery.
 
 Kitchen Service owns persisted kitchen tickets in its exclusive `kitchen` schema. It exposes an internal health check plus authenticated `GetAll` and `GetById` reads; Gateway maps those reads to role-protected HTTP routes for `admin` and `kitchen` users. It consumes `order.paid.v1`, creates one queued ticket per order, and uses delayed BullMQ jobs to simulate preparation. It does not query Order data directly.
 
-For payment initiation, Gateway sends the authenticated order ID to Order Service. Order verifies ownership and pending status, reads its authoritative stored total, and calls Payment Service synchronously over gRPC. Payment applies its configured Stripe currency, creates or retrieves the PaymentIntent with the stable `order:<id>:payment-intent:v1` Stripe idempotency key, and returns the `client_secret` through Order and Gateway to the client.
+For payment initiation, Gateway sends the authenticated order ID to Order Service. Order verifies ownership and pending status, reads its authoritative stored total, and calls Payment Service synchronously over gRPC. Payment creates one durable record per order before calling Stripe. The record owns a random operation-scoped idempotency key and the resulting provider ID, so repeated requests retrieve the stored PaymentIntent instead of depending indefinitely on Stripe's idempotency cache.
 
-After the client confirms payment, Stripe sends a webhook through Gateway. Payment verifies the signature and publishes `payment.succeeded.v1` with the order ID, PaymentIntent ID, and decimal amount. Order consumes the event and changes a matching `pending` order to `paid`; duplicate deliveries of the same successful payment are harmless.
+After the client confirms or attempts payment, Stripe sends webhooks through Gateway. Payment handles succeeded, failed, processing, and canceled PaymentIntent events. It requires the provider ID, order metadata, amount, and currency to match its stored record; deduplicates Stripe event IDs; applies ordering-safe transitions; and inserts a RabbitMQ outbox record in the same transaction. Order consumes `payment.succeeded.v1` and changes a matching `pending` order to `paid`; duplicate deliveries remain harmless.
 
 ## Security boundaries
 
@@ -91,17 +91,17 @@ Stripe webhooks do not use customer JWT authentication. Gateway preserves the ra
 - There are no foreign keys across service-owned schemas.
 - Order creation reads Catalog synchronously, then writes Orders transactionally.
 - Catalog changes between lookup and order persistence are not covered by a distributed transaction.
-- Payment Service remains stateless; Stripe owns PaymentIntent state and Order owns the order state.
+- Payment Service owns durable payment state, Stripe webhook-event deduplication, and its publication outbox; Stripe remains the provider authority and Order owns order state.
 - Kitchen ticket records are local preparation projections; `order_id` is an external identity reference without a cross-schema foreign key.
-- RabbitMQ carries `payment.succeeded.v1` from Payment to Order with three delayed retries and a dead-letter queue.
+- Payment's outbox publishes succeeded, failed, processing, and canceled lifecycle events. RabbitMQ carries `payment.succeeded.v1` to Order with three delayed retries and a dead-letter queue.
 - After the paid transition, Order publishes deterministic `order.paid.v1`; Kitchen owns its consumer queue and creates tickets idempotently through a unique `order_id`.
 - BullMQ carries only Kitchen-local delayed simulation jobs. Conditional database updates keep PostgreSQL authoritative and make repeated jobs harmless.
-- Payment owns the event publisher. Order owns its queue name, binding, retry policy, parser selection, and domain handler; the shared package does not hardcode either service's topology.
+- Payment owns the transactional outbox and event publisher. Order owns its success queue, binding, retry policy, parser selection, and domain handler; the shared package does not hardcode either service's topology.
 - Order updates only a pending order whose stored total matches the verified Stripe payment amount. Repeated success deliveries leave an already-paid matching order unchanged.
 
 ## Synchronous failure behavior
 
-Gateway maps known gRPC errors to HTTP responses. Order creation depends synchronously on Catalog. Payment initiation depends synchronously on Order, Payment, and Stripe; the stable Stripe idempotency key makes a retried request return the same PaymentIntent. Stripe webhook acknowledgement waits for Payment signature verification and RabbitMQ publisher confirmation. Order consumer failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Order acknowledges payment success only after publishing `order.paid.v1`; Kitchen ticket-ingestion failures similarly retry and then move to `kitchen.order-paid.v1.dead`. BullMQ retries simulation jobs three times with exponential backoff.
+Gateway maps known gRPC errors to HTTP responses. Order creation depends synchronously on Catalog. Payment initiation depends synchronously on Order, Payment, PostgreSQL, and Stripe; the persisted provider mapping makes retried requests return the same PaymentIntent. Stripe webhook acknowledgement waits for signature verification and the Payment database transaction, not RabbitMQ. The outbox retries broker publication independently. Order consumer failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Order acknowledges payment success only after publishing `order.paid.v1`; Kitchen ticket-ingestion failures similarly retry and then move to `kitchen.order-paid.v1.dead`. BullMQ retries simulation jobs three times with exponential backoff.
 
 ## Extension rules
 
