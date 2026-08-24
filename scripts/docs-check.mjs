@@ -39,15 +39,27 @@ if (documentsForReview.length === 0) {
   process.exit(0)
 }
 
-console.log(
-  `⚠️ ${documentsForReview.length} unchanged document${documentsForReview.length === 1 ? '' : 's'} require review:`
+console.error(
+  `❌ Documentation check failed: ${documentsForReview.length} unchanged document${documentsForReview.length === 1 ? ' requires' : 's require'} review.`
 )
 
-for (const { document } of documentsForReview) {
-  console.log(`- ${document.path}`)
+for (const { document, matches } of documentsForReview) {
+  console.error(`\n${document.path}`)
+  console.error('  Triggered by:')
+
+  for (const { changedPath, trigger } of matches) {
+    console.error(`    - ${changedPath} (matches ${trigger})`)
+  }
+
+  console.error('  Review:')
+
+  for (const instruction of document.instructions) {
+    console.error(`    - ${instruction}`)
+  }
 }
 
-console.log('💡 Update affected content and last_updated, or confirm that no material documentation change is needed.')
+console.error(`\nUpdate each affected document and set last_updated to ${formatLocalDate(new Date())}.`)
+process.exit(1)
 
 function failIfErrors() {
   if (errors.length === 0) {

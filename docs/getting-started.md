@@ -174,7 +174,7 @@ Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/do
 | `pnpm build`               | Build every workspace                                                   |
 | `pnpm test`                | Run declared workspace unit tests; currently fails where no tests exist |
 | `pnpm test:e2e`            | Run fast Gateway E2E tests with mocked infrastructure                   |
-| `pnpm docs:check`          | Validate documentation and report triggered review targets              |
+| `pnpm docs:check`          | Validate documentation and enforce triggered reviews                    |
 | `pnpm lint`                | Run workspace linters without changing files                            |
 | `pnpm lint:fix`            | Apply automatic workspace lint fixes                                    |
 | `pnpm format`              | Format the repository                                                   |

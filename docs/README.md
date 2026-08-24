@@ -1,6 +1,6 @@
 ---
 title: Documentation Index
-last_updated: 2026-08-18
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - docs/**/*.md
@@ -57,4 +57,4 @@ Validate metadata, dates, trigger paths, relative links, and the current Git cha
 pnpm docs:check
 ```
 
-The command fails on structural documentation errors or a changed Markdown file without today's `last_updated` date. It reports matched documents that still require semantic review, but it does not rewrite documentation or decide whether prose remains accurate.
+The command fails on structural documentation errors, a changed Markdown file without today's `last_updated` date, or a source change that triggers an unchanged document. For each unchanged document, it reports the matching changed paths, trigger patterns, and review instructions. It does not rewrite documentation or decide whether prose remains accurate.

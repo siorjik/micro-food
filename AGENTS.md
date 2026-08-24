@@ -1,6 +1,6 @@
 ---
 title: Micro Food Agent Instructions
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - AGENTS.md
@@ -61,7 +61,7 @@ For every task that changes repository files:
 4. Review every matched document using its `doc_sync.instructions` checklist.
 5. Update descriptions, commands, tables, examples, limitations, and links when behavior or structure changed.
 6. Set `last_updated` to the current repository-local date whenever a document changes materially.
-7. If a source change is purely internal and the matched document remains completely accurate, do not create date-only churn. Report that the triggered document was reviewed and required no content update.
+7. `pnpm docs:check` fails while a triggered document is unchanged. Review the reported changed paths and instructions, then update affected documentation and its `last_updated` date.
 8. If a document is changed directly, review its incoming and outgoing links and update its date.
 9. Before finishing, repeat trigger matching against the final changed-file list because documentation edits can trigger the index or pointer documents.
 
@@ -91,7 +91,7 @@ When adding or reorganizing code:
 - Never include real secrets, private keys, access tokens, refresh tokens, or user data.
 - Keep examples runnable from the repository root unless explicitly labeled otherwise.
 - After documentation changes, run Prettier on the touched Markdown files and check for broken relative links.
-- Run `pnpm docs:check` after every file-changing task and use its trigger report for the final documentation review.
+- Run `pnpm docs:check` after every file-changing task. Resolve every triggered review it reports before finishing.
 
 ## Architecture boundaries
 

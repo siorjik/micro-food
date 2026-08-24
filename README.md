@@ -160,7 +160,7 @@ The [documentation index](docs/README.md) is the canonical guide.
 | `pnpm build`          | Build every workspace                  |
 | `pnpm test`           | Run declared workspace unit tests      |
 | `pnpm test:e2e`       | Run fast Gateway E2E tests with mocks  |
-| `pnpm docs:check`     | Validate docs and report triggers      |
+| `pnpm docs:check`     | Validate docs and enforce review       |
 | `pnpm lint`           | Run workspace linters                  |
 | `pnpm lint:fix`       | Apply workspace lint fixes             |
 | `pnpm format:check`   | Check repository formatting            |
