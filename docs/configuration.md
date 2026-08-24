@@ -18,6 +18,10 @@ Application `.env` files are service-specific and excluded from Git. Compose loa
 
 Compose overrides service listener and dependency addresses so containers use `postgres`, `redis`, `rabbitmq`, and application service names. Keep the examples below host-oriented; the same service-local files support both host and container workflows.
 
+## Shared logging
+
+Every application accepts optional `LOG_FORMAT` and `LOG_LEVEL` settings. `LOG_FORMAT` is `json` in production and `pretty` otherwise; `LOG_LEVEL` is `log` in production and `debug` otherwise. Supported formats are `pretty` and `json`. Supported levels are `verbose`, `debug`, `info`, `log`, `warn`, `error`, and `fatal`; invalid values fail startup. See [Logging and request correlation](observability.md).
+
 ## Docker Compose
 
 | Variable                   | Required | Default                          | Purpose                                       |
@@ -159,6 +163,8 @@ JWT_AUDIENCE=micro-food-api
 | `STRIPE_CURRENCY`                | Payment                                      | No       | `usd`                                              |
 | `PAYMENT_EVENT_RETENTION_DAYS`   | Payment                                      | No       | `30`                                               |
 | `PAYMENT_CLEANUP_INTERVAL_HOURS` | Payment                                      | No       | `24`                                               |
+| `LOG_FORMAT`                     | All applications                             | No       | Production: `json`; otherwise `pretty`             |
+| `LOG_LEVEL`                      | All applications                             | No       | Production: `log`; otherwise `debug`               |
 
 ## JWT key requirements
 

@@ -10,8 +10,9 @@ import {
   UnauthorizedException,
   type OnModuleInit
 } from '@nestjs/common'
-import { Metadata, status } from '@grpc/grpc-js'
+import { status } from '@grpc/grpc-js'
 import type { ClientGrpc } from '@nestjs/microservices'
+import { createRequestMetadata } from '@food/observability'
 import { catchError, type Observable, throwError } from 'rxjs'
 import type {
   CreateOrderRequest,
@@ -34,29 +35,20 @@ export class OrderService implements OnModuleInit {
   }
 
   createOrder(request: CreateOrderRequest, authorization: string): Observable<Order> {
-    const metadata = new Metadata()
-    metadata.set('authorization', authorization)
-
     return this.orderClient
-      .createOrder(request, metadata)
+      .createOrder(request, createRequestMetadata({ authorization }))
       .pipe(catchError((error: unknown) => throwError(() => mapGrpcError(error))))
   }
 
   createOrderPayment(orderId: string, authorization: string): Observable<OrderPayment> {
-    const metadata = new Metadata()
-    metadata.set('authorization', authorization)
-
     return this.orderClient
-      .createOrderPayment({ orderId }, metadata)
+      .createOrderPayment({ orderId }, createRequestMetadata({ authorization }))
       .pipe(catchError((error: unknown) => throwError(() => mapGrpcError(error))))
   }
 
   getOrderPayment(orderId: string, authorization: string): Observable<OrderPaymentStatus> {
-    const metadata = new Metadata()
-    metadata.set('authorization', authorization)
-
     return this.orderClient
-      .getOrderPayment({ orderId }, metadata)
+      .getOrderPayment({ orderId }, createRequestMetadata({ authorization }))
       .pipe(catchError((error: unknown) => throwError(() => mapGrpcError(error))))
   }
 }

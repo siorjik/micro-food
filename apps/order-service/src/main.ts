@@ -1,6 +1,9 @@
 import 'dotenv/config'
 
+import { Logger } from '@nestjs/common'
 import { createOrderService } from './app.factory'
+
+const logger = new Logger('Bootstrap')
 
 async function bootstrap() {
   const app = await createOrderService()
@@ -8,6 +11,7 @@ async function bootstrap() {
   app.enableShutdownHooks()
   await app.listen()
 
-  console.log('🧾 order service running on process.env.ORDER_GRPC_URL', process.env.ORDER_GRPC_URL)
+  const address = process.env.ORDER_GRPC_URL ?? '0.0.0.0:5053'
+  logger.log({ event: 'service.started', message: `🧾 Order Service running on ${address}`, address })
 }
 void bootstrap()

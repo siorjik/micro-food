@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config'
 import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
 import type { HandleStripeWebhookResponse } from '@food/contracts/payment'
+import { errorStack } from '@food/observability'
 import { PaymentRepository, type StripePaymentState } from '../repositories/payment.repository'
 import { PaymentOutboxPublisher } from './payment-outbox.publisher'
 import { STRIPE_CLIENT, type StripeClient } from './stripe.provider'
@@ -56,8 +57,8 @@ export class StripeWebhookService {
             `💾 Stripe webhook stored eventId=${event.id} paymentIntentId=${paymentState.paymentIntentId} outcome=${result}`
           )
         }
-      } catch {
-        this.logger.error(`❌ Stripe webhook persistence failed eventId=${event.id}`)
+      } catch (error: unknown) {
+        this.logger.error(`❌ Stripe webhook persistence failed eventId=${event.id}`, errorStack(error))
         throw new RpcException({ code: status.UNAVAILABLE, message: 'Payment event persistence failed' })
       }
     }

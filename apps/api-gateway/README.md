@@ -1,6 +1,6 @@
 ---
 title: API Gateway Documentation Pointer
-last_updated: 2026-08-18
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - docs/services/api-gateway.md
@@ -12,5 +12,7 @@ doc_sync:
 # API Gateway
 
 Canonical documentation: [docs/services/api-gateway.md](../../docs/services/api-gateway.md).
+
+Shared logging documentation: [docs/observability.md](../../docs/observability.md).
 
 Start from the repository root with `pnpm dev:gateway`.

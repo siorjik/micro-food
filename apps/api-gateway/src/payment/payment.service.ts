@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common'
 import { status } from '@grpc/grpc-js'
 import type { ClientGrpc } from '@nestjs/microservices'
+import { createRequestMetadata } from '@food/observability'
 import {
   PAYMENT_SERVICE_NAME,
   type HandleStripeWebhookResponse,
@@ -27,7 +28,7 @@ export class PaymentService implements OnModuleInit {
   }
 
   handleStripeWebhook(payload: Buffer, signature: string): Observable<HandleStripeWebhookResponse> {
-    return this.paymentClient.handleStripeWebhook({ payload, signature }).pipe(
+    return this.paymentClient.handleStripeWebhook({ payload, signature }, createRequestMetadata()).pipe(
       catchError((error: unknown) => {
         return throwError(() => mapGrpcError(error))
       })

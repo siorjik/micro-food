@@ -2,7 +2,7 @@
 title: Catalog Service
 service: '@food/catalog-service'
 status: implemented
-last_updated: 2026-08-18
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/catalog-service/src/**
@@ -114,6 +114,8 @@ Seed execution requires `DATABASE_URL` and runs both category and item inserts i
 The service connects to PostgreSQL during startup and closes the pool through shutdown hooks.
 
 ## Development and testing
+
+Catalog uses the shared service logger and restores `x-request-id` from incoming gRPC metadata. Database failures retain sanitized stacks without exposing connection credentials; see [Logging and request correlation](../observability.md).
 
 ```bash
 pnpm dev:catalog

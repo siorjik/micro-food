@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common'
 import { type Job, Queue, Worker, type RedisOptions } from 'bullmq'
+import { errorStack } from '@food/observability'
 import { KitchenTicketStatus } from '../db/schema'
 import { KitchenTicketRepository } from '../repositories/kitchen-ticket.repository'
 
@@ -57,7 +58,8 @@ export class KitchenSimulationQueue implements OnModuleInit, OnApplicationShutdo
     this.worker.on('failed', (job, error) => {
       const attempts = job?.opts.attempts ?? DEFAULT_ATTEMPTS
       this.logger.error(
-        `❌ Kitchen job failed jobId=${job?.id ?? 'unknown'} job=${job?.name ?? 'unknown'} ticketId=${job?.data.ticketId ?? 'unknown'} attempt=${job?.attemptsMade ?? 0}/${attempts}: ${error.message}`
+        `❌ Kitchen job failed jobId=${job?.id ?? 'unknown'} job=${job?.name ?? 'unknown'} ticketId=${job?.data.ticketId ?? 'unknown'} attempt=${job?.attemptsMade ?? 0}/${attempts}: ${error.message}`,
+        errorStack(error)
       )
       if (job && job.attemptsMade < attempts) {
         this.logger.warn(
@@ -74,13 +76,16 @@ export class KitchenSimulationQueue implements OnModuleInit, OnApplicationShutdo
           })
           .catch((failure: unknown) => {
             this.logger.error(
-              `❌ Could not mark kitchen ticket failed ticketId=${job.data.ticketId}: ${errorMessage(failure)}`
+              `❌ Could not mark kitchen ticket failed ticketId=${job.data.ticketId}: ${errorMessage(failure)}`,
+              errorStack(failure)
             )
           })
       }
     })
     this.worker.on('stalled', (jobId) => this.logger.warn(`⚠️ Kitchen job stalled jobId=${jobId}`))
-    this.worker.on('error', (error) => this.logger.error(`❌ Kitchen worker error: ${error.message}`))
+    this.worker.on('error', (error) =>
+      this.logger.error(`❌ Kitchen worker error: ${error.message}`, errorStack(error))
+    )
 
     await Promise.all([this.queue.waitUntilReady(), this.worker.waitUntilReady()])
     this.logger.log(

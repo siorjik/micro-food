@@ -26,7 +26,7 @@ export const redisClientProvider: Provider = {
     })
 
     client.on('error', (error: Error) => {
-      logger.error(error.message)
+      logger.error(error.message, error.stack ?? `${error.name}: ${error.message}`)
     })
 
     await client.connect()

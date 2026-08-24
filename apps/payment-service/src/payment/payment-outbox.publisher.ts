@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { PAYMENT_SUCCEEDED_ROUTING_KEY, RabbitMqPublisher } from '@food/messaging'
+import { errorStack } from '@food/observability'
 import { PaymentRepository } from '../repositories/payment.repository'
 
 const RECOVERY_POLL_INTERVAL_MS = 10_000
@@ -91,7 +92,7 @@ export class PaymentOutboxPublisher implements OnModuleInit, OnApplicationShutdo
       try {
         await this.cleanup()
       } catch (error: unknown) {
-        this.logger.error(`❌ Payment event cleanup failed: ${errorMessage(error)}`)
+        this.logger.error(`❌ Payment event cleanup failed: ${errorMessage(error)}`, errorStack(error))
       }
     }
   }

@@ -7,6 +7,7 @@ import {
   type Payment,
   type PaymentServiceClient
 } from '@food/contracts/payment'
+import { createRequestMetadata } from '@food/observability'
 import { firstValueFrom } from 'rxjs'
 import { PAYMENT_GRPC_CLIENT } from './order.constants'
 
@@ -21,11 +22,11 @@ export class PaymentClientService implements OnModuleInit {
   }
 
   async createPaymentIntent(orderId: string, amount: string): Promise<CreatePaymentIntentResponse> {
-    return this.call(() => this.paymentClient.createPaymentIntent({ orderId, amount }))
+    return this.call(() => this.paymentClient.createPaymentIntent({ orderId, amount }, createRequestMetadata()))
   }
 
   getPayment(orderId: string): Promise<Payment> {
-    return this.call(() => this.paymentClient.getPayment({ orderId }))
+    return this.call(() => this.paymentClient.getPayment({ orderId }, createRequestMetadata()))
   }
 
   private async call<T>(request: () => import('rxjs').Observable<T>): Promise<T> {

@@ -31,6 +31,7 @@ Repository-wide instructions for coding agents are defined in [AGENTS.md](../AGE
 - [Database and migrations](database-and-migrations.md) — schema ownership and Drizzle workflows.
 - [Testing](testing.md) — current test structure, E2E isolation, and known gaps.
 - [gRPC contracts](contracts.md) — protobuf ownership, generation, exports, and compatibility.
+- [Logging and request correlation](observability.md) — formats, request IDs, error details, and redaction.
 
 ## Services
 

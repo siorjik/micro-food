@@ -1,5 +1,6 @@
 import { Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common'
 import { Pool } from 'pg'
+import { errorStack } from '@food/observability'
 import { DATABASE_CONNECTION, DATABASE_POOL } from './database.constants'
 import { createDatabase } from './database'
 
@@ -22,7 +23,7 @@ const logger = new Logger('KitchenDatabase')
           await pool.query('SELECT 1')
         } catch (error: unknown) {
           await pool.end()
-          logger.error('PostgreSQL connection failed')
+          logger.error('PostgreSQL connection failed', errorStack(error))
           throw error
         }
 

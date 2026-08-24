@@ -42,7 +42,7 @@ The Gateway does not own business data or a PostgreSQL schema. Domain rules and 
 - Apply Redis-backed rate limits across Gateway instances.
 - Produce request completion logs and Swagger documentation.
 
-HTTP completion logs show the method, path, status, duration, and client IP. Their leading status marker is `🟢` for 2xx responses, `🟡` for 3xx, `🟠` for 4xx, and `🔴` for 5xx; 4xx and 5xx responses also retain Nest warning and error severity respectively.
+HTTP completion logs show the method, path, status, duration, client IP, and request ID. Their leading status marker is `🟢` for 2xx responses, `🟡` for 3xx, `🟠` for 4xx, and `🔴` for 5xx; 4xx and 5xx responses also retain Nest warning and error severity respectively. Aborted responses produce a separate completion event.
 
 The Gateway does not:
 
@@ -274,7 +274,7 @@ pnpm --filter @food/api-gateway test
 pnpm test:e2e
 ```
 
-The Gateway logs completed requests with method, path, HTTP status, duration, and client IP. Responses below 400 use the normal log level, 4xx responses use warning, and 5xx responses use error.
+The Gateway accepts a valid UUID in `x-request-id` or generates one, returns the normalized value in the response, and forwards it to every downstream gRPC call. Completed or aborted request logs include the same identifier. Responses below 400 use the normal log level, 4xx responses use warning, and 5xx responses use error. See [Logging and request correlation](../observability.md) for formats and redaction.
 
 ## Testing
 

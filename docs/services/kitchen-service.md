@@ -85,6 +85,8 @@ Lifecycle logs use safe identifiers and timing values without logging Redis cred
 | `💥`   | Ticket persisted as failed after exhaustion |
 | `🛑`   | Simulation worker and queue closed          |
 
+Authenticated synchronous reads preserve `x-request-id`. RabbitMQ and BullMQ work instead uses durable event, order, ticket, and job identifiers. Unexpected worker failures retain sanitized stacks; see [Logging and request correlation](../observability.md).
+
 ## Contract
 
 The source contract is `packages/contracts/proto/kitchen.proto`.

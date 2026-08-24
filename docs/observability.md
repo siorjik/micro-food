@@ -1,0 +1,42 @@
+---
+title: Logging and Request Correlation
+last_updated: 2026-08-24
+doc_sync:
+  triggers:
+    - packages/observability/src/**
+    - packages/observability/package.json
+    - apps/*/src/app.factory.ts
+    - apps/*/src/main.ts
+    - apps/api-gateway/src/**
+    - apps/order-service/src/order/*client.service.ts
+    - packages/messaging/src/**
+    - packages/redis/src/**
+  instructions:
+    - Recheck formats, levels, request-ID generation and propagation, error handling, and redaction rules.
+    - Update last_updated when this document changes materially.
+---
+
+# Logging and request correlation
+
+`@food/observability` provides the shared application logger and synchronous request context for all six services. Existing domain lifecycle messages and safe identifiers remain in place. Host development uses readable NestJS output by default; production emits one JSON object per log entry to stdout or stderr.
+
+## Configuration
+
+| Variable     | Values                                                      | Default                                  |
+| ------------ | ----------------------------------------------------------- | ---------------------------------------- |
+| `LOG_FORMAT` | `pretty`, `json`                                            | `json` in production, otherwise `pretty` |
+| `LOG_LEVEL`  | `verbose`, `debug`, `info`, `log`, `warn`, `error`, `fatal` | `log` in production, otherwise `debug`   |
+
+Invalid values fail application startup. JSON entries include `service`, `environment`, `level`, `timestamp`, process ID, component context, and the active `requestId` when one exists. Structured messages, such as HTTP completion and service-start events, also expose their event fields at the top level.
+
+## Request IDs
+
+API Gateway accepts a valid UUID from `x-request-id` or generates a new UUID. It returns the normalized value in the response, includes it in request logs, and forwards it in gRPC metadata. Auth, Catalog, Order, Payment, and Kitchen restore that context for request-scoped logs; Order forwards it again during synchronous Catalog and Payment calls.
+
+Request IDs cover synchronous work only. Asynchronous payment, RabbitMQ, outbox, and BullMQ logs continue to correlate work through their durable `orderId`, `eventId`, `paymentIntentId`, `ticketId`, and `jobId` values.
+
+## Errors and sensitive data
+
+Unexpected errors retain sanitized stack traces when they reach Nest or an explicit infrastructure error log. The shared logger redacts sensitive object fields, bearer values, refresh cookies, Stripe key patterns, credentials embedded in URLs, and configured database, Redis, RabbitMQ, JWT-private-key, and Stripe secrets.
+
+Code must still avoid logging request bodies, response bodies, authorization metadata, cookies, credentials, Stripe webhook payloads or signature headers, and PaymentIntent client secrets. Redaction is a final safety boundary, not permission to log sensitive objects.

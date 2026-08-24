@@ -12,6 +12,7 @@ import {
   type PaymentServiceController,
   PaymentServiceControllerMethods
 } from '@food/contracts/payment'
+import { errorStack } from '@food/observability'
 import { StripePaymentService } from './stripe-payment.service'
 import { StripeWebhookService } from './stripe-webhook.service'
 import { PaymentRepository } from '../repositories/payment.repository'
@@ -63,7 +64,7 @@ export class PaymentController implements PaymentServiceController {
         throw new RpcException({ code: status.INVALID_ARGUMENT, message: error.message })
       }
 
-      this.logger.error(`❌ Stripe PaymentIntent creation failed orderId=${request.orderId}`)
+      this.logger.error(`❌ Stripe PaymentIntent creation failed orderId=${request.orderId}`, errorStack(error))
       throw new RpcException({ code: status.UNAVAILABLE, message: 'Stripe payment creation failed' })
     }
   }

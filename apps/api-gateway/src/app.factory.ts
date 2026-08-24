@@ -1,13 +1,17 @@
 import { ValidationPipe, VersioningType, type INestApplication } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
+import { createServiceLogger } from '@food/observability'
 import cookieParser from 'cookie-parser'
 import { AppModule } from './app.module'
 import { REFRESH_TOKEN_COOKIE } from './auth/auth.constants'
 import { httpRequestLogger } from './http-request-logger'
 
 export async function createApiGateway(): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule, { rawBody: true })
+  const app = await NestFactory.create(AppModule, {
+    logger: createServiceLogger('api-gateway'),
+    rawBody: true
+  })
 
   app.use(httpRequestLogger)
   app.use(cookieParser())

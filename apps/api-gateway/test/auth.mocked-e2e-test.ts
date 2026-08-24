@@ -4,7 +4,13 @@ import { randomUUID } from 'node:crypto'
 import { of } from 'rxjs'
 import request from 'supertest'
 import type { App } from 'supertest/types'
-import { authorizationFor, createMockedGateway, readAuthorization, readSetCookie } from './gateway-mocked-test.helpers'
+import {
+  authorizationFor,
+  createMockedGateway,
+  readAuthorization,
+  readRequestId,
+  readSetCookie
+} from './gateway-mocked-test.helpers'
 
 const jestApi = (import.meta as ImportMeta & { jest: typeof jest }).jest
 const customerId = randomUUID()
@@ -51,8 +57,14 @@ describe('Gateway Auth API with mocked infrastructure', () => {
   beforeEach(() => jestApi.clearAllMocks())
 
   it('checks Auth Service availability', async () => {
-    await request(httpServer).get('/api/v1/auth/check').expect(200, { service: 'auth-service', status: 'ok' })
-    expect(authService.check).toHaveBeenCalledWith({})
+    const response = await request(httpServer)
+      .get('/api/v1/auth/check')
+      .set('x-request-id', '12D7066C-8E91-4C84-953A-291267FDB0A6')
+      .expect('x-request-id', '12d7066c-8e91-4c84-953a-291267fdb0a6')
+      .expect(200, { service: 'auth-service', status: 'ok' })
+    const [input, metadata] = authService.check.mock.calls[0]
+    expect(input).toEqual({})
+    expect(readRequestId(metadata)).toBe(response.headers['x-request-id'])
   })
 
   it('registers a normalized customer and validates input', async () => {
@@ -60,7 +72,7 @@ describe('Gateway Auth API with mocked infrastructure', () => {
       .post('/api/v1/auth/register')
       .send({ email: ' USER@Example.com ', password: 'password1', name: ' Test User ' })
       .expect(201, authUser)
-    expect(authService.register).toHaveBeenCalledWith({
+    expect(authService.register.mock.calls[0][0]).toEqual({
       email: 'user@example.com',
       password: 'password1',
       name: 'Test User'
@@ -80,7 +92,7 @@ describe('Gateway Auth API with mocked infrastructure', () => {
       .send({ email: ' USER@Example.com ', password: 'password1' })
       .expect(200, { user: authUser, accessToken: 'access-login', expiresIn: 900 })
 
-    expect(authService.login).toHaveBeenCalledWith({
+    expect(authService.login.mock.calls[0][0]).toEqual({
       email: 'user@example.com',
       password: 'password1',
       userAgent: 'mocked-browser'
@@ -97,7 +109,7 @@ describe('Gateway Auth API with mocked infrastructure', () => {
       .set('Cookie', 'refresh_token=refresh-login')
       .expect(200, { accessToken: 'access-refreshed', expiresIn: 900 })
 
-    expect(authService.refresh).toHaveBeenCalledWith({ refreshToken: 'refresh-login' })
+    expect(authService.refresh.mock.calls[0][0]).toEqual({ refreshToken: 'refresh-login' })
     expect(readSetCookie(response)).toContain('refresh_token=refresh-rotated')
 
     await request(httpServer).post('/api/v1/auth/refresh').expect(401)
@@ -110,7 +122,7 @@ describe('Gateway Auth API with mocked infrastructure', () => {
       .set('Cookie', 'refresh_token=refresh-login')
       .expect(200, { success: true })
 
-    expect(authService.logout).toHaveBeenCalledWith({ refreshToken: 'refresh-login' })
+    expect(authService.logout.mock.calls[0][0]).toEqual({ refreshToken: 'refresh-login' })
     expect(readSetCookie(response)).toContain('refresh_token=;')
   })
 

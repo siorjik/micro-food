@@ -71,6 +71,7 @@ Fast mocked Gateway coverage:
 - Order JWT authentication, request and route validation, response shapes, and authorization metadata forwarding.
 - PaymentIntent creation proxy and payment-status response shapes.
 - Raw Stripe webhook byte/signature forwarding and gRPC-to-HTTP error mapping.
+- Gateway `x-request-id` normalization, response exposure, and Auth gRPC metadata forwarding.
 
 ## Known gaps
 

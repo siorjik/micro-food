@@ -150,6 +150,8 @@ The service connects to PostgreSQL during startup and fails fast if the connecti
 
 ## Development and testing
 
+Auth uses the shared service logger and restores `x-request-id` from incoming gRPC metadata. Its logs never include credentials, bearer metadata, refresh tokens, or signing keys; see [Logging and request correlation](../observability.md).
+
 ```bash
 pnpm dev:auth
 pnpm --filter @food/auth-service build

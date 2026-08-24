@@ -9,8 +9,9 @@ import {
   UnauthorizedException,
   type OnModuleInit
 } from '@nestjs/common'
-import { Metadata, status } from '@grpc/grpc-js'
+import { status } from '@grpc/grpc-js'
 import { type ClientGrpc } from '@nestjs/microservices'
+import { createRequestMetadata } from '@food/observability'
 import { catchError, type Observable, throwError } from 'rxjs'
 import {
   type AuthUser,
@@ -42,11 +43,11 @@ export class AuthService implements OnModuleInit {
   }
 
   check(): Observable<CheckResponse> {
-    return this.authClient.check({})
+    return this.authClient.check({}, createRequestMetadata())
   }
 
   register(request: RegisterRequest): Observable<RegisterResponse> {
-    return this.authClient.register(request).pipe(
+    return this.authClient.register(request, createRequestMetadata()).pipe(
       catchError((error: unknown) => {
         return throwError(() => mapGrpcError(error))
       })
@@ -54,7 +55,7 @@ export class AuthService implements OnModuleInit {
   }
 
   login(request: LoginRequest): Observable<LoginResponse> {
-    return this.authClient.login(request).pipe(
+    return this.authClient.login(request, createRequestMetadata()).pipe(
       catchError((error: unknown) => {
         return throwError(() => mapGrpcError(error))
       })
@@ -62,7 +63,7 @@ export class AuthService implements OnModuleInit {
   }
 
   refresh(request: RefreshRequest): Observable<RefreshResponse> {
-    return this.authClient.refresh(request).pipe(
+    return this.authClient.refresh(request, createRequestMetadata()).pipe(
       catchError((error: unknown) => {
         return throwError(() => mapGrpcError(error))
       })
@@ -70,7 +71,7 @@ export class AuthService implements OnModuleInit {
   }
 
   logout(request: LogoutRequest): Observable<LogoutResponse> {
-    return this.authClient.logout(request).pipe(
+    return this.authClient.logout(request, createRequestMetadata()).pipe(
       catchError((error: unknown) => {
         return throwError(() => mapGrpcError(error))
       })
@@ -78,7 +79,7 @@ export class AuthService implements OnModuleInit {
   }
 
   updateUser(request: UpdateUserRequest, authorization: string): Observable<AuthUser> {
-    return this.authClient.updateUser(request, createAuthMetadata(authorization)).pipe(
+    return this.authClient.updateUser(request, createRequestMetadata({ authorization })).pipe(
       catchError((error: unknown) => {
         return throwError(() => mapGrpcError(error))
       })
@@ -86,19 +87,12 @@ export class AuthService implements OnModuleInit {
   }
 
   updatePassword(request: UpdatePasswordRequest, authorization: string): Observable<UpdatePasswordResponse> {
-    return this.authClient.updatePassword(request, createAuthMetadata(authorization)).pipe(
+    return this.authClient.updatePassword(request, createRequestMetadata({ authorization })).pipe(
       catchError((error: unknown) => {
         return throwError(() => mapGrpcError(error))
       })
     )
   }
-}
-
-function createAuthMetadata(authorization: string): Metadata {
-  const metadata = new Metadata()
-  metadata.set('authorization', authorization)
-
-  return metadata
 }
 
 function mapGrpcError(error: unknown): Error {

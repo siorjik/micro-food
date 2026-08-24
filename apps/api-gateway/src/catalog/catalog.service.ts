@@ -9,8 +9,9 @@ import {
   UnauthorizedException,
   type OnModuleInit
 } from '@nestjs/common'
-import { Metadata, status } from '@grpc/grpc-js'
+import { status } from '@grpc/grpc-js'
 import type { ClientGrpc } from '@nestjs/microservices'
+import { createRequestMetadata } from '@food/observability'
 import { catchError, type Observable, throwError } from 'rxjs'
 import type {
   Category,
@@ -35,34 +36,28 @@ export class CatalogService implements OnModuleInit {
   }
 
   createCategory(request: CreateCategoryRequest, authorization: string): Observable<Category> {
-    return this.handle(this.catalogClient.createCategory(request, createAuthMetadata(authorization)))
+    return this.handle(this.catalogClient.createCategory(request, createRequestMetadata({ authorization })))
   }
 
   createMenuItem(request: CreateMenuItemRequest, authorization: string): Observable<MenuItem> {
-    return this.handle(this.catalogClient.createMenuItem(request, createAuthMetadata(authorization)))
+    return this.handle(this.catalogClient.createMenuItem(request, createRequestMetadata({ authorization })))
   }
 
   getMenu(authorization: string): Observable<GetMenuResponse> {
-    return this.handle(this.catalogClient.getMenu({}, createAuthMetadata(authorization)))
+    return this.handle(this.catalogClient.getMenu({}, createRequestMetadata({ authorization })))
   }
 
   getMenuItemById(id: string, authorization: string): Observable<MenuItem> {
-    return this.handle(this.catalogClient.getMenuItemById({ id }, createAuthMetadata(authorization)))
+    return this.handle(this.catalogClient.getMenuItemById({ id }, createRequestMetadata({ authorization })))
   }
 
   getMenuItemsByIds(ids: string[], authorization: string): Observable<GetMenuItemsByIdsResponse> {
-    return this.handle(this.catalogClient.getMenuItemsByIds({ ids }, createAuthMetadata(authorization)))
+    return this.handle(this.catalogClient.getMenuItemsByIds({ ids }, createRequestMetadata({ authorization })))
   }
 
   private handle<T>(request: Observable<T>): Observable<T> {
     return request.pipe(catchError((error: unknown) => throwError(() => mapGrpcError(error))))
   }
-}
-
-function createAuthMetadata(authorization: string): Metadata {
-  const metadata = new Metadata()
-  metadata.set('authorization', authorization)
-  return metadata
 }
 
 function mapGrpcError(error: unknown): Error {

@@ -109,7 +109,7 @@ Both Stripe secrets are required and must remain exclusive to Payment Service. U
 
 ## Run and verify
 
-Payment lifecycle logs identify PaymentIntent creation (`💳`), verified webhook event type and ID (`📩`), RabbitMQ publication (`🐇`), and safe failure summaries (`⚠️`/`❌`). Logs may include order, Stripe event, and PaymentIntent IDs plus the authoritative amount, but never include card data, `clientSecret`, Stripe keys, webhook bodies, or signature headers.
+Payment lifecycle logs identify PaymentIntent creation (`💳`), verified webhook event type and ID (`📩`), RabbitMQ publication (`🐇`), and safe failure summaries (`⚠️`/`❌`). Synchronous gRPC logs preserve `x-request-id`; later Stripe and RabbitMQ work uses durable Stripe event, PaymentIntent, and order IDs. Logs may include those identifiers plus the authoritative amount, but never include card data, `clientSecret`, Stripe keys, webhook bodies, or signature headers. Unexpected failures retain sanitized stacks. See [Logging and request correlation](../observability.md).
 
 From the repository root:
 

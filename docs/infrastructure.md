@@ -90,6 +90,8 @@ Drizzle Studio services are opt-in through the `studio` profile and bind only to
 
 Feature-specific Redis behavior belongs outside `@food/redis`. The package provides generic connection infrastructure, Gateway owns throttling, and Kitchen owns its BullMQ queues and worker configuration.
 
+Applications write through the shared `@food/observability` logger to stdout and stderr. Production output is structured JSON; local host output remains readable. This repository does not add a log collector or persistent application log files. See [Logging and request correlation](observability.md) for correlation and redaction behavior.
+
 ## Operational notes
 
 - Database services verify connectivity during application startup and fail fast.

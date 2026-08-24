@@ -14,6 +14,7 @@ import { CATALOG_GRPC_CLIENT } from '../src/catalog/catalog.constants'
 import { KITCHEN_GRPC_CLIENT } from '../src/kitchen/kitchen.constants'
 import { ORDER_GRPC_CLIENT } from '../src/order/order.constants'
 import { PAYMENT_GRPC_CLIENT } from '../src/payment/payment.constants'
+import { httpRequestLogger } from '../src/http-request-logger'
 
 interface GatewayServiceMocks {
   auth?: object
@@ -43,6 +44,7 @@ export async function createMockedGateway(services: GatewayServiceMocks): Promis
     .compile()
 
   const app = module.createNestApplication({ rawBody: true })
+  app.use(httpRequestLogger)
   app.use(cookieParser())
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true }))
@@ -59,6 +61,12 @@ export function authorizationFor(role: UserRole, id = randomUUID(), email = 'use
 export function readAuthorization(value: unknown): string | undefined {
   if (!(value instanceof Metadata)) return undefined
   const entries: unknown = value.get('authorization')
+  return Array.isArray(entries) && typeof entries[0] === 'string' ? entries[0] : undefined
+}
+
+export function readRequestId(value: unknown): string | undefined {
+  if (!(value instanceof Metadata)) return undefined
+  const entries: unknown = value.get('x-request-id')
   return Array.isArray(entries) && typeof entries[0] === 'string' ? entries[0] : undefined
 }
 

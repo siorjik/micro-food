@@ -1,6 +1,6 @@
 ---
 title: Auth Service Documentation Pointer
-last_updated: 2026-08-18
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - docs/services/auth-service.md
@@ -12,5 +12,7 @@ doc_sync:
 # Auth Service
 
 Canonical documentation: [docs/services/auth-service.md](../../docs/services/auth-service.md).
+
+Shared logging documentation: [docs/observability.md](../../docs/observability.md).
 
 Start from the repository root with `pnpm dev:auth`.

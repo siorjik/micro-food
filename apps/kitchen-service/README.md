@@ -1,6 +1,6 @@
 ---
 title: Kitchen Service Documentation Pointer
-last_updated: 2026-08-18
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - docs/services/kitchen-service.md
@@ -12,5 +12,7 @@ doc_sync:
 # Kitchen Service
 
 Canonical documentation: [docs/services/kitchen-service.md](../../docs/services/kitchen-service.md).
+
+Shared logging documentation: [docs/observability.md](../../docs/observability.md).
 
 Start from the repository root with `pnpm dev:kitchen`.

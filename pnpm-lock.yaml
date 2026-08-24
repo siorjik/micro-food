@@ -23,6 +23,9 @@ importers:
       '@food/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@food/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@food/redis':
         specifier: workspace:*
         version: link:../../packages/redis
@@ -174,6 +177,9 @@ importers:
       '@food/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@food/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@grpc/grpc-js':
         specifier: ^1.14.4
         version: 1.14.4
@@ -307,6 +313,9 @@ importers:
       '@food/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@food/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@grpc/grpc-js':
         specifier: ^1.14.4
         version: 1.14.4
@@ -425,6 +434,9 @@ importers:
       '@food/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
+      '@food/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@grpc/grpc-js':
         specifier: ^1.14.4
         version: 1.14.4
@@ -519,6 +531,9 @@ importers:
       '@food/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
+      '@food/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@grpc/grpc-js':
         specifier: ^1.14.4
         version: 1.14.4
@@ -625,6 +640,9 @@ importers:
       '@food/messaging':
         specifier: workspace:*
         version: link:../../packages/messaging
+      '@food/observability':
+        specifier: workspace:*
+        version: link:../../packages/observability
       '@grpc/grpc-js':
         specifier: ^1.14.4
         version: 1.14.4
@@ -745,6 +763,49 @@ importers:
       '@types/amqplib':
         specifier: ^0.10.8
         version: 0.10.8
+      '@types/node':
+        specifier: ^24.13.3
+        version: 24.13.3
+      eslint:
+        specifier: ^9.39.5
+        version: 9.39.5(supports-color@8.1.1)
+      eslint-config-prettier:
+        specifier: ^10.1.8
+        version: 10.1.8(eslint@9.39.5(supports-color@8.1.1))
+      eslint-plugin-prettier:
+        specifier: ^5.5.6
+        version: 5.5.6(@types/eslint@9.6.1)(eslint-config-prettier@10.1.8(eslint@9.39.5(supports-color@8.1.1)))(eslint@9.39.5(supports-color@8.1.1))(prettier@3.9.6)
+      globals:
+        specifier: ^17.9.0
+        version: 17.9.0
+      prettier:
+        specifier: ^3.9.6
+        version: 3.9.6
+      reflect-metadata:
+        specifier: ^0.2.2
+        version: 0.2.2
+      rxjs:
+        specifier: ^7.8.2
+        version: 7.8.2
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      typescript-eslint:
+        specifier: ^8.66.0
+        version: 8.66.0(eslint@9.39.5(supports-color@8.1.1))(supports-color@8.1.1)(typescript@5.9.3)
+
+  packages/observability:
+    dependencies:
+      '@grpc/grpc-js':
+        specifier: ^1.14.4
+        version: 1.14.4
+    devDependencies:
+      '@eslint/js':
+        specifier: ^9.39.5
+        version: 9.39.5
+      '@nestjs/common':
+        specifier: ^11.1.28
+        version: 11.1.28(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1)
       '@types/node':
         specifier: ^24.13.3
         version: 24.13.3
@@ -3213,6 +3274,7 @@ packages:
   eslint@9.39.5:
     resolution: {integrity: sha512-DgZS62aPLXKlnxILS/AYCoRvHaZeXceIzlXPkkGGzJWSow1aEk0lbTlxUSlyjC8jcaKxAdOnTDz+o1JFSBsyjw==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
+    deprecated: This version is no longer supported. Please see https://eslint.org/version-support for other options.
     hasBin: true
     peerDependencies:
       jiti: '*'

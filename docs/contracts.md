@@ -1,6 +1,6 @@
 ---
 title: gRPC Contracts
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - packages/contracts/proto/**
@@ -40,6 +40,8 @@ pnpm contracts:build
 ```
 
 `contracts:build` regenerates code before compiling it. Generated output uses NestJS helpers, gRPC metadata parameters, ESM `.js` import suffixes, and `ts-proto` field mappings.
+
+`x-request-id` correlation travels through existing gRPC metadata and does not change protobuf messages or generated types. It is operational context rather than a domain contract field.
 
 ## Imports
 

@@ -45,6 +45,7 @@ API Gateway -> Redis throttling
 | `@food/kitchen-service` | Kitchen tickets and preparation state  | `localhost:5055`               |
 | `@food/contracts`       | Shared protobuf contracts and types    | Library                        |
 | `@food/messaging`       | Shared RabbitMQ infrastructure         | Library                        |
+| `@food/observability`   | Shared logging and request correlation | Library                        |
 | `@food/redis`           | Shared Redis connection infrastructure | Library                        |
 
 ## Quick start
@@ -137,6 +138,7 @@ The [documentation index](docs/README.md) is the canonical guide.
 - [Database and migrations](docs/database-and-migrations.md)
 - [Testing](docs/testing.md)
 - [gRPC contracts](docs/contracts.md)
+- [Logging and request correlation](docs/observability.md)
 - [API Gateway](docs/services/api-gateway.md)
 - [Auth Service](docs/services/auth-service.md)
 - [Catalog Service](docs/services/catalog-service.md)

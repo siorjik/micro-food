@@ -109,7 +109,10 @@ export class RabbitMqConsumer {
       )
     } catch (publishError: unknown) {
       channel.nack(message, false, true)
-      this.logger.error(`❌ Could not route failed ${subscription.routingKey} message: ${errorMessage(publishError)}`)
+      this.logger.error(
+        `❌ Could not route failed ${subscription.routingKey} message: ${errorMessage(publishError)}`,
+        errorStack(publishError)
+      )
     }
   }
 }
@@ -139,4 +142,9 @@ function readRetryCount(message: ConsumeMessage): number {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Unknown message-processing error'
+}
+
+function errorStack(error: unknown): string {
+  if (!(error instanceof Error)) return 'Unknown error'
+  return error.stack ?? `${error.name}: ${error.message}`
 }

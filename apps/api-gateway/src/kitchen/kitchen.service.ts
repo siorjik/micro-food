@@ -9,8 +9,9 @@ import {
   UnauthorizedException,
   type OnModuleInit
 } from '@nestjs/common'
-import { Metadata, status } from '@grpc/grpc-js'
+import { status } from '@grpc/grpc-js'
 import type { ClientGrpc } from '@nestjs/microservices'
+import { createRequestMetadata } from '@food/observability'
 import { catchError, type Observable, throwError } from 'rxjs'
 import type { GetAllKitchenTicketsResponse, KitchenServiceClient, KitchenTicket } from '@food/contracts/kitchen'
 import { KITCHEN_SERVICE_NAME } from '@food/contracts/kitchen'
@@ -27,22 +28,16 @@ export class KitchenService implements OnModuleInit {
   }
 
   getAll(authorization: string): Observable<GetAllKitchenTicketsResponse> {
-    return this.handle(this.kitchenClient.getAll({}, createAuthMetadata(authorization)))
+    return this.handle(this.kitchenClient.getAll({}, createRequestMetadata({ authorization })))
   }
 
   getById(id: string, authorization: string): Observable<KitchenTicket> {
-    return this.handle(this.kitchenClient.getById({ id }, createAuthMetadata(authorization)))
+    return this.handle(this.kitchenClient.getById({ id }, createRequestMetadata({ authorization })))
   }
 
   private handle<T>(request: Observable<T>): Observable<T> {
     return request.pipe(catchError((error: unknown) => throwError(() => mapGrpcError(error))))
   }
-}
-
-function createAuthMetadata(authorization: string): Metadata {
-  const metadata = new Metadata()
-  metadata.set('authorization', authorization)
-  return metadata
 }
 
 function mapGrpcError(error: unknown): Error {

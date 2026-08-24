@@ -105,6 +105,7 @@ Micro Food is a pnpm monorepo using NestJS applications and shared packages.
 - `apps/kitchen-service` owns kitchen tickets, preparation state, and the PostgreSQL `kitchen` schema.
 - `packages/contracts` owns protobuf contracts, generated gRPC types, access-token validation, and shared roles.
 - `packages/messaging` owns generic RabbitMQ connection, publishing, consumption/retry infrastructure, and shared event shapes.
+- `packages/observability` owns generic logging, redaction, and synchronous request-correlation infrastructure.
 - `packages/redis` owns generic NestJS Redis connection infrastructure, not feature behavior.
 
 Services may share one PostgreSQL database, but they must not query or import another service's schema. Cross-service data must travel through an explicit contract. Do not introduce cross-schema foreign keys.
@@ -124,6 +125,7 @@ Add runnable services under `apps/` and shared runtime libraries or contracts un
 - Preserve generic invalid-credential responses so login does not disclose whether an email exists.
 - Keep refresh cookies `HttpOnly`, `SameSite=Strict`, scoped to `/api/v1/auth`, and `Secure` in production.
 - Do not log credentials, JWTs, cookies, authorization metadata, private keys, or database passwords.
+- Preserve Gateway `x-request-id` generation and synchronous gRPC propagation; use durable domain identifiers for asynchronous correlation.
 - Stripe secret keys and PaymentIntent client secrets must not be logged or shared outside the flows that require them.
 - Gateway must preserve Stripe webhook bytes and forward them with the signature header; Payment Service alone owns `STRIPE_WEBHOOK_SECRET` and verifies the signature before acknowledgement.
 - Do not log raw Stripe webhook payloads or signature headers. Webhook routes must not trust parsed JSON or client JWTs as provider authentication.

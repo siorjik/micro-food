@@ -34,6 +34,8 @@ A service must not import another service's schema definitions or query its tabl
 
 Each service creates its own `pg` pool from `DATABASE_URL`, verifies the connection with `SELECT 1`, exposes a typed Drizzle client through NestJS dependency injection, and closes the pool on application shutdown.
 
+Connection lifecycle logs identify safe endpoints where already documented and retain sanitized error stacks on failures. They never print database credentials or the complete `DATABASE_URL`.
+
 Drizzle does not create the database. The Compose stack creates `micro_food`; for another setup, create the database first and update `DATABASE_URL`.
 
 ## Applying migrations

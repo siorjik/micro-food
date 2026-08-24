@@ -61,6 +61,8 @@ Use `pnpm compose:logs` to follow logs and `pnpm compose:down` to stop container
 pnpm dev:stripe
 ```
 
+Compose applications emit structured JSON logs. Host-run applications use readable logs by default. Set `LOG_FORMAT` or `LOG_LEVEL` in a service-local `.env` to override those defaults; see [Logging and request correlation](observability.md).
+
 Start Drizzle Studio for every database-owning service:
 
 ```bash
