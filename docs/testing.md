@@ -80,6 +80,7 @@ Fast mocked Gateway coverage:
 - No Payment Service test command or local tests.
 - No Kitchen Service test command or local tests.
 - Migrations, SQL transactions, `SKIP LOCKED`, publisher confirms, RabbitMQ retries/dead letters, and BullMQ are not exercised against real infrastructure.
+- Domain lifecycle event names and structured field values are compiled and linted but do not yet have dedicated automated assertions.
 - Kitchen Service is compiled but not started by the mocked suite.
 - Auth and Catalog downstream gRPC error branches and actual throttling-limit exhaustion need broader E2E coverage.
 - No formal coverage threshold is configured.

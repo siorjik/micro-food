@@ -28,7 +28,11 @@ export class StripeWebhookService {
 
   async handle(payload: Uint8Array, signature: string): Promise<HandleStripeWebhookResponse> {
     if (payload.byteLength === 0 || !signature.trim()) {
-      this.logger.warn('⚠️ Stripe webhook rejected: payload or signature missing')
+      this.logger.warn({
+        event: 'payment.webhook.rejected',
+        message: '⚠️ Stripe webhook rejected: payload or signature missing',
+        rejectionReason: 'payload_or_signature_missing'
+      })
       invalidWebhook()
     }
 
@@ -37,11 +41,20 @@ export class StripeWebhookService {
     try {
       event = this.stripe.webhooks.constructEvent(Buffer.from(payload), signature, this.webhookSecret)
     } catch {
-      this.logger.warn('⚠️ Stripe webhook rejected: signature verification failed')
+      this.logger.warn({
+        event: 'payment.webhook.rejected',
+        message: '⚠️ Stripe webhook rejected: signature verification failed',
+        rejectionReason: 'signature_verification_failed'
+      })
       invalidWebhook()
     }
 
-    this.logger.log(`📩 Stripe webhook verified eventId=${event.id} type=${event.type}`)
+    this.logger.log({
+      event: 'payment.webhook.verified',
+      message: `📩 Stripe webhook verified eventId=${event.id} type=${event.type}`,
+      eventId: event.id,
+      eventType: event.type
+    })
 
     const paymentState = mapManagedPaymentEvent(event)
     if (paymentState) {
@@ -49,16 +62,39 @@ export class StripeWebhookService {
         const result = await this.paymentRepository.applyWebhook(paymentState)
         if (result === 'applied') this.outboxPublisher.wake()
         if (result === 'unknown_payment' || result === 'mismatch') {
-          this.logger.error(
-            `❌ Stripe webhook quarantined eventId=${event.id} paymentIntentId=${paymentState.paymentIntentId} outcome=${result}`
-          )
+          this.logger.error({
+            event: 'payment.webhook.quarantined',
+            message: `❌ Stripe webhook quarantined eventId=${event.id} paymentIntentId=${paymentState.paymentIntentId} outcome=${result}`,
+            eventId: event.id,
+            eventType: event.type,
+            orderId: paymentState.orderId,
+            paymentIntentId: paymentState.paymentIntentId,
+            outcome: result
+          })
         } else {
-          this.logger.log(
-            `💾 Stripe webhook stored eventId=${event.id} paymentIntentId=${paymentState.paymentIntentId} outcome=${result}`
-          )
+          this.logger.log({
+            event: 'payment.webhook.stored',
+            message: `💾 Stripe webhook stored eventId=${event.id} paymentIntentId=${paymentState.paymentIntentId} outcome=${result}`,
+            eventId: event.id,
+            eventType: event.type,
+            orderId: paymentState.orderId,
+            paymentIntentId: paymentState.paymentIntentId,
+            paymentStatus: paymentState.status,
+            outcome: result
+          })
         }
       } catch (error: unknown) {
-        this.logger.error(`❌ Stripe webhook persistence failed eventId=${event.id}`, errorStack(error))
+        this.logger.error(
+          {
+            event: 'payment.webhook.persistence_failed',
+            message: `❌ Stripe webhook persistence failed eventId=${event.id}`,
+            eventId: event.id,
+            eventType: event.type,
+            paymentIntentId: paymentState.paymentIntentId,
+            errorMessage: error instanceof Error ? error.message : 'Unknown persistence error'
+          },
+          errorStack(error)
+        )
         throw new RpcException({ code: status.UNAVAILABLE, message: 'Payment event persistence failed' })
       }
     }

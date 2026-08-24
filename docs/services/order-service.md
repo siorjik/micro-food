@@ -164,7 +164,7 @@ Migration history is recorded in `orders.__drizzle_migrations`.
 
 ## Development and testing
 
-Order lifecycle logs provide a compact trace using request, order, Stripe event, and PaymentIntent IDs. They record order creation (`🧾`), PaymentIntent initiation/result (`💳`/`✅`), RabbitMQ receipt/publication (`🐇`), the paid transition (`✅`), and harmless duplicate success delivery (`♻️`). The synchronous Gateway-to-Order-to-Catalog/Payment path preserves `x-request-id`; asynchronous processing uses durable event and domain IDs. Logs do not include bearer metadata, customer identity, or PaymentIntent client secrets. See [Logging and request correlation](../observability.md).
+Order lifecycle logs provide a compact trace using request, order, Stripe event, and PaymentIntent IDs. They retain readable messages for order creation (`🧾`), PaymentIntent initiation/result (`💳`/`✅`), RabbitMQ receipt/publication (`🐇`), the paid transition (`✅`), and harmless duplicate success delivery (`♻️`). The same records expose `order.*` event names and fields such as `orderId`, `eventId`, `eventType`, `paymentIntentId`, amount/status, and safe publication errors. The synchronous Gateway-to-Order-to-Catalog/Payment path preserves `x-request-id`; asynchronous processing uses durable event and domain IDs. Logs do not include bearer metadata, customer identity, or PaymentIntent client secrets. See [Logging and request correlation](../observability.md).
 
 ```bash
 pnpm dev:order

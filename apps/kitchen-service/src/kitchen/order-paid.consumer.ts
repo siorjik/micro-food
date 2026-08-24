@@ -30,11 +30,21 @@ export class OrderPaidConsumer implements OnModuleInit {
   }
 
   private async createTicket(event: OrderPaidEvent): Promise<void> {
-    this.logger.log(`📥 Order paid received eventId=${event.eventId} orderId=${event.orderId}`)
+    this.logger.log({
+      event: 'kitchen.order_paid.received',
+      message: `📥 Order paid received eventId=${event.eventId} orderId=${event.orderId}`,
+      eventId: event.eventId,
+      orderId: event.orderId
+    })
     const { ticket, created } = await this.tickets.createQueued(event.orderId)
-    this.logger.log(
-      `${created ? '🎫 Kitchen ticket queued' : '♻️ Kitchen ticket already queued'} eventId=${event.eventId} orderId=${event.orderId} ticketId=${ticket.id}`
-    )
+    this.logger.log({
+      event: created ? 'kitchen.ticket.queued' : 'kitchen.ticket.already_queued',
+      message: `${created ? '🎫 Kitchen ticket queued' : '♻️ Kitchen ticket already queued'} eventId=${event.eventId} orderId=${event.orderId} ticketId=${ticket.id}`,
+      eventId: event.eventId,
+      orderId: event.orderId,
+      ticketId: ticket.id,
+      ticketStatus: ticket.status
+    })
     await this.simulation.scheduleStart(ticket.id)
   }
 }

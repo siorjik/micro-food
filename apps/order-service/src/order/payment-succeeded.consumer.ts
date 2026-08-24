@@ -35,18 +35,35 @@ export class PaymentSucceededConsumer implements OnModuleInit {
   }
 
   private async markOrderPaid(event: PaymentSucceededEvent): Promise<void> {
-    this.logger.log(
-      `🐇 Payment success received eventId=${event.eventId} orderId=${event.orderId} paymentIntentId=${event.paymentIntentId} amount=${event.amount}`
-    )
+    this.logger.log({
+      event: 'order.payment_succeeded.received',
+      message: `🐇 Payment success received eventId=${event.eventId} orderId=${event.orderId} paymentIntentId=${event.paymentIntentId} amount=${event.amount}`,
+      eventId: event.eventId,
+      orderId: event.orderId,
+      paymentIntentId: event.paymentIntentId,
+      amount: event.amount
+    })
 
     const result = await this.orderRepository.markPaidAndEnqueue(event.orderId, event.amount, event.occurredAt)
     this.outboxPublisher.wake()
     const message = `orderId=${event.orderId} paymentIntentId=${event.paymentIntentId}`
 
     if (result === 'paid') {
-      this.logger.log(`✅ Order marked paid ${message}`)
+      this.logger.log({
+        event: 'order.paid',
+        message: `✅ Order marked paid ${message}`,
+        orderId: event.orderId,
+        paymentIntentId: event.paymentIntentId,
+        orderStatus: 'paid'
+      })
     } else {
-      this.logger.log(`♻️ Payment success already applied ${message}`)
+      this.logger.log({
+        event: 'order.payment_succeeded.already_applied',
+        message: `♻️ Payment success already applied ${message}`,
+        orderId: event.orderId,
+        paymentIntentId: event.paymentIntentId,
+        orderStatus: 'paid'
+      })
     }
   }
 }

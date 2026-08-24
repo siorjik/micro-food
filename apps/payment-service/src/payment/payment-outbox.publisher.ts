@@ -82,17 +82,33 @@ export class PaymentOutboxPublisher implements OnModuleInit, OnApplicationShutdo
           mandatory: record.routingKey === PAYMENT_SUCCEEDED_ROUTING_KEY,
           messageId: record.messageId
         })
-        this.logger.log(`🐇 Payment event published eventId=${record.messageId} type=${record.routingKey}`)
+        this.logger.log({
+          event: 'payment.outbox.published',
+          message: `🐇 Payment event published eventId=${record.messageId} type=${record.routingKey}`,
+          eventId: record.messageId,
+          eventType: record.routingKey
+        })
       })
     } catch (error: unknown) {
-      this.logger.warn(`🔁 Payment outbox flush deferred: ${errorMessage(error)}`)
+      this.logger.warn({
+        event: 'payment.outbox.flush_deferred',
+        message: `🔁 Payment outbox flush deferred: ${errorMessage(error)}`,
+        errorMessage: errorMessage(error)
+      })
     }
 
     if (Date.now() >= this.nextCleanupAt) {
       try {
         await this.cleanup()
       } catch (error: unknown) {
-        this.logger.error(`❌ Payment event cleanup failed: ${errorMessage(error)}`, errorStack(error))
+        this.logger.error(
+          {
+            event: 'payment.event_history.cleanup_failed',
+            message: `❌ Payment event cleanup failed: ${errorMessage(error)}`,
+            errorMessage: errorMessage(error)
+          },
+          errorStack(error)
+        )
       }
     }
   }
@@ -103,9 +119,12 @@ export class PaymentOutboxPublisher implements OnModuleInit, OnApplicationShutdo
     this.nextCleanupAt = Date.now() + (deleted.hasMore ? 1_000 : this.cleanupIntervalMs)
 
     if (deleted.webhookEvents > 0 || deleted.outboxMessages > 0) {
-      this.logger.log(
-        `🧹 Payment event history cleaned webhookEvents=${deleted.webhookEvents} outboxMessages=${deleted.outboxMessages}`
-      )
+      this.logger.log({
+        event: 'payment.event_history.cleaned',
+        message: `🧹 Payment event history cleaned webhookEvents=${deleted.webhookEvents} outboxMessages=${deleted.outboxMessages}`,
+        webhookEventCount: deleted.webhookEvents,
+        outboxMessageCount: deleted.outboxMessages
+      })
     }
   }
 }

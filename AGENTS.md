@@ -193,6 +193,13 @@ pnpm --filter @food/kitchen-service db:migrate
 - Producers own event publication; consumers own their queue names, bindings, retry policy, and domain handling.
 - Preserve the stable Stripe idempotency key, RabbitMQ publisher confirms, bounded consumer retries, and the order payment dead-letter queue.
 
+## Logging rules
+
+- Preserve readable lifecycle `message` text while exposing important Order, Payment, RabbitMQ-delivery, and Kitchen transitions as structured fields.
+- Use stable namespaced `event` values and consistent domain identifiers or statuses; keep high-cardinality IDs as fields rather than Loki labels.
+- Keep bootstrap and connection messages simple unless they need fields for a concrete operational query.
+- Never weaken the shared logger's redaction boundary or log secrets, authorization data, raw webhook data, or PaymentIntent client secrets.
+
 ## Testing and verification
 
 Choose verification proportional to the change and report exactly what ran.

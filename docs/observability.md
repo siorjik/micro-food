@@ -18,7 +18,7 @@ doc_sync:
 
 # Logging and request correlation
 
-`@food/observability` provides the shared application logger and synchronous request context for all six services. Existing domain lifecycle messages and safe identifiers remain in place. Host development uses readable NestJS output by default; production emits one JSON object per log entry to stdout or stderr.
+`@food/observability` provides the shared application logger and synchronous request context for all six services. Domain lifecycle logs retain their readable `message` and also expose stable event names and safe fields. Host development uses readable NestJS output by default; production emits one JSON object per log entry to stdout or stderr.
 
 ## Configuration
 
@@ -28,6 +28,12 @@ doc_sync:
 | `LOG_LEVEL`  | `verbose`, `debug`, `info`, `log`, `warn`, `error`, `fatal` | `log` in production, otherwise `debug`   |
 
 Invalid values fail application startup. JSON entries include `service`, `environment`, `level`, `timestamp`, process ID, component context, and the active `requestId` when one exists. Structured messages, such as HTTP completion and service-start events, also expose their event fields at the top level.
+
+## Domain lifecycle events
+
+Important Order, Payment, RabbitMQ-delivery, and Kitchen transitions use namespaced `event` values. The main families are `order.*`, `payment.*`, `messaging.*`, and `kitchen.*`; examples include `order.created`, `payment.webhook.stored`, `messaging.delivery.retry_scheduled`, and `kitchen.ticket.ready`.
+
+Fields use consistent names such as `orderId`, `eventId`, `eventType`, `paymentIntentId`, `ticketId`, `jobId`, `orderStatus`, `paymentStatus`, `ticketStatus`, `attempt`, `maxAttempts`, `delayMs`, and `errorMessage`. Not every event has every field. Search or filter on these parsed fields in Loki; keep high-cardinality identifiers as fields rather than stream labels. Bootstrap and connection messages remain simple strings because they do not need a domain-event schema.
 
 ## Request IDs
 

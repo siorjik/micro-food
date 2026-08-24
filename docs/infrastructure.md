@@ -90,7 +90,7 @@ Drizzle Studio services are opt-in through the `studio` profile and bind only to
 
 Feature-specific Redis behavior belongs outside `@food/redis`. The package provides generic connection infrastructure, Gateway owns throttling, and Kitchen owns its BullMQ queues and worker configuration.
 
-Applications write through the shared `@food/observability` logger to stdout and stderr. Production output is structured JSON; local host output remains readable. This repository does not add a log collector or persistent application log files. See [Logging and request correlation](observability.md) for correlation and redaction behavior.
+Applications write through the shared `@food/observability` logger to stdout and stderr. Production output is structured JSON; local host output remains readable. Order, Payment, RabbitMQ delivery, and Kitchen lifecycle records include stable event names and parsed identifiers, statuses, retry counts, timing, or safe error summaries where applicable. This repository does not add a log collector or persistent application log files. See [Logging and request correlation](observability.md) for field conventions, correlation, and redaction behavior.
 
 ## Operational notes
 
@@ -101,7 +101,7 @@ Applications write through the shared `@food/observability` logger to stdout and
 - Order owns and declares `order.payment-succeeded.v1`; Kitchen owns and declares `kitchen.order-paid.v1`. Both queues are durable and retain events while their consumer is offline after declaration.
 - Payment requires a route for `payment.succeeded.v1`, and Order requires a route for `order.paid.v1`. On a fresh broker, unroutable events remain pending in the owning outbox and retry after the consumer declares its queue, so application startup order does not lose these lifecycle events.
 - The local stack shares one Redis instance for convenience. Production deployments should isolate durable BullMQ jobs from disposable throttling state when independent scaling or failure boundaries are required.
-- RabbitMQ lifecycle logs use `🐇` for connection and publication activity, `🔁` for scheduled retries, and `☠️` for dead-lettered messages.
+- RabbitMQ lifecycle logs use `🐇` for connection and publication activity, `🔁` for scheduled retries, and `☠️` for dead-lettered messages. Delivery records also expose `queue`, `routingKey`, `retryCount`, `maxRetries`, and `errorMessage` fields under `messaging.*` events.
 - Stripe CLI webhook forwarding is not containerized; run `pnpm dev:stripe` on the host when local webhook delivery is required.
 - Payment Service requires outbound HTTPS access to Stripe when PaymentIntent creation is invoked.
 - Production ingress must expose the Gateway webhook route over HTTPS; Payment Service remains internal.

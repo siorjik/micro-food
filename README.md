@@ -45,7 +45,7 @@ API Gateway -> Redis throttling
 | `@food/kitchen-service` | Kitchen tickets and preparation state  | `localhost:5055`               |
 | `@food/contracts`       | Shared protobuf contracts and types    | Library                        |
 | `@food/messaging`       | Shared RabbitMQ infrastructure         | Library                        |
-| `@food/observability`   | Shared logging and request correlation | Library                        |
+| `@food/observability`   | Structured logging and correlation     | Library                        |
 | `@food/redis`           | Shared Redis connection infrastructure | Library                        |
 
 ## Quick start

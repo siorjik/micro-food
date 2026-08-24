@@ -20,7 +20,7 @@ Compose overrides service listener and dependency addresses so containers use `p
 
 ## Shared logging
 
-Every application accepts optional `LOG_FORMAT` and `LOG_LEVEL` settings. `LOG_FORMAT` is `json` in production and `pretty` otherwise; `LOG_LEVEL` is `log` in production and `debug` otherwise. Supported formats are `pretty` and `json`. Supported levels are `verbose`, `debug`, `info`, `log`, `warn`, `error`, and `fatal`; invalid values fail startup. See [Logging and request correlation](observability.md).
+Every application accepts optional `LOG_FORMAT` and `LOG_LEVEL` settings. `LOG_FORMAT` is `json` in production and `pretty` otherwise; `LOG_LEVEL` is `log` in production and `debug` otherwise. Supported formats are `pretty` and `json`. Supported levels are `verbose`, `debug`, `info`, `log`, `warn`, `error`, and `fatal`; invalid values fail startup. The format setting changes serialization, not content: structured domain fields are available in JSON and the same readable `message` is retained locally. See [Logging and request correlation](observability.md).
 
 ## Docker Compose
 

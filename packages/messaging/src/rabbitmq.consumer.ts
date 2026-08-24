@@ -34,7 +34,12 @@ export class RabbitMqConsumer {
 
     if (!channel) return
     await channel.waitForConnect()
-    this.logger.log(`🐇 RabbitMQ subscription ready queue=${subscription.queue} routingKey=${subscription.routingKey}`)
+    this.logger.log({
+      event: 'messaging.subscription.ready',
+      message: `🐇 RabbitMQ subscription ready queue=${subscription.queue} routingKey=${subscription.routingKey}`,
+      queue: subscription.queue,
+      routingKey: subscription.routingKey
+    })
   }
 
   private async setup<T>(
@@ -104,13 +109,27 @@ export class RabbitMqConsumer {
         headers: { ...message.properties.headers, 'x-retry-count': retryCount }
       })
       channel.ack(message)
-      this.logger.warn(
-        `${deadLettered ? '☠️' : '🔁'} ${subscription.routingKey} ${deadLettered ? 'dead-lettered' : `retry ${retryCount} scheduled`}: ${errorMessage(error)}`
-      )
+      this.logger.warn({
+        event: deadLettered ? 'messaging.delivery.dead_lettered' : 'messaging.delivery.retry_scheduled',
+        message: `${deadLettered ? '☠️' : '🔁'} ${subscription.routingKey} ${deadLettered ? 'dead-lettered' : `retry ${retryCount} scheduled`}: ${errorMessage(error)}`,
+        queue: subscription.queue,
+        routingKey: subscription.routingKey,
+        retryCount,
+        maxRetries,
+        errorMessage: errorMessage(error)
+      })
     } catch (publishError: unknown) {
       channel.nack(message, false, true)
       this.logger.error(
-        `❌ Could not route failed ${subscription.routingKey} message: ${errorMessage(publishError)}`,
+        {
+          event: 'messaging.delivery.route_failed',
+          message: `❌ Could not route failed ${subscription.routingKey} message: ${errorMessage(publishError)}`,
+          queue: subscription.queue,
+          routingKey: subscription.routingKey,
+          retryCount,
+          maxRetries,
+          errorMessage: errorMessage(publishError)
+        },
         errorStack(publishError)
       )
     }

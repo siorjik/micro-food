@@ -79,9 +79,14 @@ export class OrderService {
       items
     })
 
-    this.logger.log(
-      `🧾 Order created orderId=${created.order.id} items=${created.items.length} total=${created.order.totalAmount} status=${created.order.status}`
-    )
+    this.logger.log({
+      event: 'order.created',
+      message: `🧾 Order created orderId=${created.order.id} items=${created.items.length} total=${created.order.totalAmount} status=${created.order.status}`,
+      orderId: created.order.id,
+      itemCount: created.items.length,
+      totalAmount: created.order.totalAmount,
+      orderStatus: created.order.status
+    })
 
     return mapOrder(created.order, created.items)
   }
@@ -90,12 +95,21 @@ export class OrderService {
     const order = await this.getPayableOrder(customerId, orderId)
 
     parseStoredMoney(order.totalAmount)
-    this.logger.log(`💳 Requesting PaymentIntent orderId=${order.id} total=${order.totalAmount}`)
+    this.logger.log({
+      event: 'order.payment.requested',
+      message: `💳 Requesting PaymentIntent orderId=${order.id} total=${order.totalAmount}`,
+      orderId: order.id,
+      totalAmount: order.totalAmount
+    })
 
     const payment = await this.paymentClient.createPaymentIntent(order.id, order.totalAmount)
-    this.logger.log(
-      `✅ PaymentIntent ready orderId=${order.id} paymentIntentId=${payment.paymentIntentId} status=${payment.status}`
-    )
+    this.logger.log({
+      event: 'order.payment.ready',
+      message: `✅ PaymentIntent ready orderId=${order.id} paymentIntentId=${payment.paymentIntentId} status=${payment.status}`,
+      orderId: order.id,
+      paymentIntentId: payment.paymentIntentId,
+      paymentStatus: payment.status
+    })
 
     return payment
   }

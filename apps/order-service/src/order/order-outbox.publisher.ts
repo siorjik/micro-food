@@ -56,21 +56,44 @@ export class OrderOutboxPublisher implements OnModuleInit, OnApplicationShutdown
       } catch (error: unknown) {
         const recorded = await this.repository.recordFailure(record.id, this.workerId, error)
         if (!recorded) {
-          this.logger.warn(`⚠️ Order outbox lease lost after publication failure eventId=${record.messageId}`)
+          this.logger.warn({
+            event: 'order.outbox.lease_lost',
+            message: `⚠️ Order outbox lease lost after publication failure eventId=${record.messageId}`,
+            eventId: record.messageId,
+            eventType: record.routingKey,
+            publicationOutcome: 'failed'
+          })
           continue
         }
-        this.logger.warn(`🔁 Order outbox publication failed eventId=${record.messageId}: ${errorMessage(error)}`)
+        this.logger.warn({
+          event: 'order.outbox.publication_failed',
+          message: `🔁 Order outbox publication failed eventId=${record.messageId}: ${errorMessage(error)}`,
+          eventId: record.messageId,
+          eventType: record.routingKey,
+          errorMessage: errorMessage(error)
+        })
         continue
       }
 
       const recorded = await this.repository.markPublished(record.id, this.workerId)
       if (!recorded) {
-        this.logger.warn(`⚠️ Order outbox lease lost after publication eventId=${record.messageId}`)
+        this.logger.warn({
+          event: 'order.outbox.lease_lost',
+          message: `⚠️ Order outbox lease lost after publication eventId=${record.messageId}`,
+          eventId: record.messageId,
+          eventType: record.routingKey,
+          publicationOutcome: 'published'
+        })
         continue
       }
 
       published += 1
-      this.logger.log(`🐇 Order event published eventId=${record.messageId} type=${record.routingKey}`)
+      this.logger.log({
+        event: 'order.outbox.published',
+        message: `🐇 Order event published eventId=${record.messageId} type=${record.routingKey}`,
+        eventId: record.messageId,
+        eventType: record.routingKey
+      })
     }
 
     return published
@@ -90,7 +113,11 @@ export class OrderOutboxPublisher implements OnModuleInit, OnApplicationShutdown
     try {
       await this.flush()
     } catch (error: unknown) {
-      this.logger.warn(`🔁 Order outbox flush deferred: ${errorMessage(error)}`)
+      this.logger.warn({
+        event: 'order.outbox.flush_deferred',
+        message: `🔁 Order outbox flush deferred: ${errorMessage(error)}`,
+        errorMessage: errorMessage(error)
+      })
     } finally {
       this.running = false
       const delay = this.wakeRequested ? 0 : RECOVERY_POLL_INTERVAL_MS

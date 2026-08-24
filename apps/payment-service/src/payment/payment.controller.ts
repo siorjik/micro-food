@@ -34,7 +34,12 @@ export class PaymentController implements PaymentServiceController {
 
   async createPaymentIntent(request: CreatePaymentIntentRequest): Promise<CreatePaymentIntentResponse> {
     try {
-      this.logger.log(`💳 Creating Stripe PaymentIntent orderId=${request.orderId} amount=${request.amount}`)
+      this.logger.log({
+        event: 'payment.intent.creation_started',
+        message: `💳 Creating Stripe PaymentIntent orderId=${request.orderId} amount=${request.amount}`,
+        orderId: request.orderId,
+        amount: request.amount
+      })
 
       const paymentIntent = await this.stripePaymentService.createPaymentIntent({
         amountCents: parseMoney(request.amount),
@@ -42,15 +47,23 @@ export class PaymentController implements PaymentServiceController {
       })
 
       if (!paymentIntent.clientSecret) {
-        this.logger.error(
-          `❌ Stripe PaymentIntent has no client secret orderId=${request.orderId} paymentIntentId=${paymentIntent.id}`
-        )
+        this.logger.error({
+          event: 'payment.intent.client_secret_missing',
+          message: `❌ Stripe PaymentIntent has no client secret orderId=${request.orderId} paymentIntentId=${paymentIntent.id}`,
+          orderId: request.orderId,
+          paymentIntentId: paymentIntent.id,
+          paymentStatus: paymentIntent.status
+        })
         throw new RpcException({ code: status.INTERNAL, message: 'Stripe did not return a client secret' })
       }
 
-      this.logger.log(
-        `✅ Stripe PaymentIntent ready orderId=${request.orderId} paymentIntentId=${paymentIntent.id} status=${paymentIntent.status}`
-      )
+      this.logger.log({
+        event: 'payment.intent.ready',
+        message: `✅ Stripe PaymentIntent ready orderId=${request.orderId} paymentIntentId=${paymentIntent.id} status=${paymentIntent.status}`,
+        orderId: request.orderId,
+        paymentIntentId: paymentIntent.id,
+        paymentStatus: paymentIntent.status
+      })
 
       return {
         paymentIntentId: paymentIntent.id,
@@ -60,11 +73,24 @@ export class PaymentController implements PaymentServiceController {
     } catch (error: unknown) {
       if (error instanceof RpcException) throw error
       if (error instanceof RangeError || error instanceof TypeError) {
-        this.logger.warn(`⚠️ PaymentIntent request rejected orderId=${request.orderId}`)
+        this.logger.warn({
+          event: 'payment.intent.request_rejected',
+          message: `⚠️ PaymentIntent request rejected orderId=${request.orderId}`,
+          orderId: request.orderId,
+          errorMessage: error.message
+        })
         throw new RpcException({ code: status.INVALID_ARGUMENT, message: error.message })
       }
 
-      this.logger.error(`❌ Stripe PaymentIntent creation failed orderId=${request.orderId}`, errorStack(error))
+      this.logger.error(
+        {
+          event: 'payment.intent.creation_failed',
+          message: `❌ Stripe PaymentIntent creation failed orderId=${request.orderId}`,
+          orderId: request.orderId,
+          errorMessage: error instanceof Error ? error.message : 'Unknown Stripe error'
+        },
+        errorStack(error)
+      )
       throw new RpcException({ code: status.UNAVAILABLE, message: 'Stripe payment creation failed' })
     }
   }
