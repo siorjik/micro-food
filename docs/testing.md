@@ -38,7 +38,7 @@ GitHub Actions runs on pull requests, pushes to `develop`, and manual dispatches
 
 The `Quality and build` job installs the frozen pnpm lockfile, validates documentation and formatting, validates both the default and Studio Compose configurations, and builds every workspace before running non-mutating type-aware lint checks. Building first makes generated workspace types available on a clean checkout. The job also fails if contract generation changed a committed file, preventing stale generated types. Compose validation creates empty ignored service `.env` files only to satisfy Compose file resolution; it does not start containers or require secrets.
 
-After `Quality and build` succeeds, CI runs the complete mocked Gateway E2E suite in a separate `Gateway E2E` job. No infrastructure services are started for tests.
+After `Quality and build` succeeds, CI runs the complete mocked Gateway E2E suite in a separate `Gateway E2E` job. Because jobs use separate clean checkouts, that job builds the Contracts, Observability, and Redis packages required by the Gateway before Jest starts. No infrastructure services are started for tests.
 
 The root `pnpm test` command is not a CI gate until packages with declared Jest scripts have matching unit tests. Generated Drizzle metadata is excluded from the repository-wide Prettier check; migration SQL and metadata remain reviewed as migration artifacts.
 

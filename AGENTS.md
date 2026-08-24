@@ -219,6 +219,8 @@ Do not create new `*.spec.ts` files by default. Only create spec-based tests whe
 
 `pnpm test:e2e` uses mocked infrastructure and must remain runnable without external services. The `pnpm test:integration` runner writes to PostgreSQL and Redis and connects to RabbitMQ. Preserve its safety checks:
 
+CI jobs use separate clean checkouts. A test job must build every workspace package whose generated `dist` exports it imports; the Gateway E2E job currently builds Contracts, Observability, and Redis before Jest.
+
 - The PostgreSQL database name must contain `test` or `e2e`.
 - Redis must use a dedicated non-zero database.
 - RabbitMQ must use a dedicated vhost whose name contains `test` or `e2e`.

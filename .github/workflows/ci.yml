@@ -90,6 +90,7 @@ jobs:
       - name: Build shared test dependencies
         run: |
           pnpm --filter @food/contracts build
+          pnpm --filter @food/observability build
           pnpm --filter @food/redis build
 
       - name: Run mocked Gateway E2E suite
