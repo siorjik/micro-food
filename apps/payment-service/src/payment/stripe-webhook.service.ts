@@ -4,6 +4,7 @@ import { status } from '@grpc/grpc-js'
 import { RpcException } from '@nestjs/microservices'
 import type { HandleStripeWebhookResponse } from '@food/contracts/payment'
 import { PaymentRepository, type StripePaymentState } from '../repositories/payment.repository'
+import { PaymentOutboxPublisher } from './payment-outbox.publisher'
 import { STRIPE_CLIENT, type StripeClient } from './stripe.provider'
 
 @Injectable()
@@ -14,6 +15,7 @@ export class StripeWebhookService {
   constructor(
     @Inject(STRIPE_CLIENT) private readonly stripe: StripeClient,
     private readonly paymentRepository: PaymentRepository,
+    private readonly outboxPublisher: PaymentOutboxPublisher,
     configService: ConfigService
   ) {
     this.webhookSecret = configService.getOrThrow<string>('STRIPE_WEBHOOK_SECRET').trim()
@@ -44,6 +46,7 @@ export class StripeWebhookService {
     if (paymentState) {
       try {
         const result = await this.paymentRepository.applyWebhook(paymentState)
+        if (result === 'applied') this.outboxPublisher.wake()
         if (result === 'unknown_payment' || result === 'mismatch') {
           this.logger.error(
             `❌ Stripe webhook quarantined eventId=${event.id} paymentIntentId=${paymentState.paymentIntentId} outcome=${result}`

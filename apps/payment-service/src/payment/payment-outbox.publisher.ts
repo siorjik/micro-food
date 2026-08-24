@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config'
 import { PAYMENT_SUCCEEDED_ROUTING_KEY, RabbitMqPublisher } from '@food/messaging'
 import { PaymentRepository } from '../repositories/payment.repository'
 
-const POLL_INTERVAL_MS = 250
+const RECOVERY_POLL_INTERVAL_MS = 10_000
 const DAY_MS = 24 * 60 * 60 * 1_000
 const DEFAULT_RETENTION_DAYS = 30
 const DEFAULT_CLEANUP_INTERVAL_HOURS = 24
@@ -12,6 +12,8 @@ const DEFAULT_CLEANUP_INTERVAL_HOURS = 24
 export class PaymentOutboxPublisher implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(PaymentOutboxPublisher.name)
   private stopped = false
+  private running = false
+  private wakeRequested = false
   private timer?: NodeJS.Timeout
   private readonly retentionMs: number
   private readonly cleanupIntervalMs: number
@@ -28,18 +30,48 @@ export class PaymentOutboxPublisher implements OnModuleInit, OnApplicationShutdo
   }
 
   onModuleInit(): void {
-    this.schedule(0)
+    this.wake()
   }
 
   onApplicationShutdown(): void {
     this.stopped = true
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = undefined
+    }
+  }
+
+  wake(): void {
+    if (this.stopped) return
+    if (this.running) {
+      this.wakeRequested = true
+      return
+    }
+
     if (this.timer) clearTimeout(this.timer)
+    this.schedule(0)
   }
 
   private schedule(delay: number): void {
     if (this.stopped) return
-    this.timer = setTimeout(() => void this.flush(), delay)
+    this.timer = setTimeout(() => void this.run(), delay)
     this.timer.unref()
+  }
+
+  private async run(): Promise<void> {
+    this.timer = undefined
+    if (this.stopped || this.running) return
+    this.running = true
+
+    try {
+      await this.flush()
+    } finally {
+      this.running = false
+      const cleanupDelay = Math.max(0, this.nextCleanupAt - Date.now())
+      const delay = this.wakeRequested ? 0 : Math.min(RECOVERY_POLL_INTERVAL_MS, cleanupDelay)
+      this.wakeRequested = false
+      this.schedule(delay)
+    }
   }
 
   private async flush(): Promise<void> {
@@ -62,8 +94,6 @@ export class PaymentOutboxPublisher implements OnModuleInit, OnApplicationShutdo
         this.logger.error(`❌ Payment event cleanup failed: ${errorMessage(error)}`)
       }
     }
-
-    this.schedule(POLL_INTERVAL_MS)
   }
 
   private async cleanup(): Promise<void> {

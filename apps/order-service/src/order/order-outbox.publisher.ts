@@ -3,13 +3,15 @@ import { RabbitMqPublisher } from '@food/messaging'
 import { randomUUID } from 'node:crypto'
 import { OrderOutboxRepository } from '../repositories/order-outbox.repository'
 
-const POLL_INTERVAL_MS = 250
+const RECOVERY_POLL_INTERVAL_MS = 10_000
 
 @Injectable()
 export class OrderOutboxPublisher implements OnModuleInit, OnApplicationShutdown {
   private readonly logger = new Logger(OrderOutboxPublisher.name)
   private readonly workerId = `order-service:${randomUUID()}`
   private stopped = false
+  private running = false
+  private wakeRequested = false
   private timer?: NodeJS.Timeout
 
   constructor(
@@ -18,12 +20,26 @@ export class OrderOutboxPublisher implements OnModuleInit, OnApplicationShutdown
   ) {}
 
   onModuleInit(): void {
-    this.schedule(0)
+    this.wake()
   }
 
   onApplicationShutdown(): void {
     this.stopped = true
+    if (this.timer) {
+      clearTimeout(this.timer)
+      this.timer = undefined
+    }
+  }
+
+  wake(): void {
+    if (this.stopped) return
+    if (this.running) {
+      this.wakeRequested = true
+      return
+    }
+
     if (this.timer) clearTimeout(this.timer)
+    this.schedule(0)
   }
 
   async flush(limit?: number): Promise<number> {
@@ -67,13 +83,20 @@ export class OrderOutboxPublisher implements OnModuleInit, OnApplicationShutdown
   }
 
   private async run(): Promise<void> {
+    this.timer = undefined
+    if (this.stopped || this.running) return
+    this.running = true
+
     try {
       await this.flush()
     } catch (error: unknown) {
       this.logger.warn(`🔁 Order outbox flush deferred: ${errorMessage(error)}`)
+    } finally {
+      this.running = false
+      const delay = this.wakeRequested ? 0 : RECOVERY_POLL_INTERVAL_MS
+      this.wakeRequested = false
+      this.schedule(delay)
     }
-
-    this.schedule(POLL_INTERVAL_MS)
   }
 }
 

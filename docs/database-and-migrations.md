@@ -71,7 +71,7 @@ Do not edit an already-applied migration to represent a new change. Add a new mi
 - Auth refresh rotation performs a conditional hash replacement to prevent competing reuse.
 - Catalog seed inserts categories and items in one transaction.
 - Order creation inserts the order and all order items in one transaction.
-- Order payment reconciliation changes a matching order to `paid` and inserts its deterministic outbox event in one transaction. Pending events are atomically claimed across instances with `FOR UPDATE SKIP LOCKED` and expiring leases. Confirmed publication is recorded only by the lease owner; failed attempts are recorded and released for retry by the continuous publisher.
+- Order payment reconciliation changes a matching order to `paid` and inserts its deterministic outbox event in one transaction. Pending events are atomically claimed across instances with `FOR UPDATE SKIP LOCKED` and expiring leases. Confirmed publication is recorded only by the lease owner; failed attempts are recorded and released for an immediate wake-up or the 10-second recovery poll.
 - Payment creation reserves one record per order before calling Stripe. Webhook receipt, lifecycle transition, provider-event deduplication, and outbox insertion share one transaction.
 - Repeated matching payment success is accepted without another order transition or duplicate outbox row.
 - Kitchen tickets default to `queued`; a unique `order_id` makes RabbitMQ redelivery idempotent. BullMQ simulation jobs conditionally populate `started_at` and `ready_at` during lifecycle transitions.

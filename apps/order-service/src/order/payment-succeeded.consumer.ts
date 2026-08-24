@@ -6,6 +6,7 @@ import {
   type PaymentSucceededEvent
 } from '@food/messaging'
 import { OrderRepository } from '../repositories/order.repository'
+import { OrderOutboxPublisher } from './order-outbox.publisher'
 
 const ORDER_PAYMENT_SUCCEEDED_QUEUE = 'order.payment-succeeded.v1'
 
@@ -15,7 +16,8 @@ export class PaymentSucceededConsumer implements OnModuleInit {
 
   constructor(
     private readonly rabbitMq: RabbitMqConsumer,
-    private readonly orderRepository: OrderRepository
+    private readonly orderRepository: OrderRepository,
+    private readonly outboxPublisher: OrderOutboxPublisher
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -38,6 +40,7 @@ export class PaymentSucceededConsumer implements OnModuleInit {
     )
 
     const result = await this.orderRepository.markPaidAndEnqueue(event.orderId, event.amount, event.occurredAt)
+    this.outboxPublisher.wake()
     const message = `orderId=${event.orderId} paymentIntentId=${event.paymentIntentId}`
 
     if (result === 'paid') {
