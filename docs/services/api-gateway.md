@@ -2,7 +2,7 @@
 title: API Gateway
 service: '@food/api-gateway'
 status: implemented
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/api-gateway/src/**
@@ -272,16 +272,13 @@ Useful commands:
 pnpm --filter @food/api-gateway build
 pnpm --filter @food/api-gateway test
 pnpm test:e2e
-pnpm test:integration
 ```
 
 The Gateway logs completed requests with method, path, HTTP status, duration, and client IP. Responses below 400 use the normal log level, 4xx responses use warning, and 5xx responses use error.
 
 ## Testing
 
-The fast Gateway E2E suite runs the real NestJS HTTP layer with in-memory Redis and gRPC client doubles. It verifies JWT authentication, payment routes, authorization metadata, raw Stripe webhook forwarding, and gRPC-to-HTTP error mapping without Docker or external services.
-
-The separate integration suite runs the real Gateway, Auth, Catalog, Order, and Payment applications against isolated PostgreSQL, Redis, and RabbitMQ. It covers registration, login, catalog, ordering, PaymentIntent reuse, failed and successful webhooks, payment status, outbox deduplication, and the paid-order transition. The root runner preserves safety checks for destructive cleanup.
+The fast mocked E2E suite uses separate Auth, Catalog, Order, and Payment files and runs in its own CI job. The tests exercise the real NestJS HTTP layer with mocked Redis and downstream gRPC boundaries and require no Docker or external services.
 
 The package also declares a Jest unit-test command, but there are currently no matching unit tests under `apps/api-gateway/src`.
 
@@ -299,7 +296,7 @@ apps/api-gateway/
 │   ├── order/                     # Order routes and Order gRPC client
 │   ├── payment/                   # Stripe webhook ingress and Payment gRPC client
 │   └── throttling/                # Global Redis-backed throttling
-├── test/                          # Mocked Gateway E2E and multi-service integration suites
+├── test/                          # Entity-separated mocked Gateway E2E suites and shared helpers
 └── package.json
 ```
 

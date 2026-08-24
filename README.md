@@ -1,6 +1,6 @@
 ---
 title: Micro Food
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - docs/README.md
@@ -30,7 +30,7 @@ HTTP client
         -> Kitchen Service -> kitchen PostgreSQL schema
 
 Stripe webhook -> API Gateway -> Payment Service -> RabbitMQ -> Order Service
-Order Service -> RabbitMQ -> Kitchen Service -> BullMQ/Redis delayed simulation
+Order Service -> PostgreSQL outbox -> RabbitMQ -> Kitchen Service -> BullMQ/Redis delayed simulation
 
 API Gateway -> Redis throttling
 ```
@@ -146,26 +146,25 @@ The [documentation index](docs/README.md) is the canonical guide.
 
 ## Common commands
 
-| Command                 | Purpose                                |
-| ----------------------- | -------------------------------------- |
-| `pnpm compose:up`       | Build and start the complete stack     |
-| `pnpm compose:seed`     | Seed the containerized starter catalog |
-| `pnpm compose:logs`     | Follow complete-stack container logs   |
-| `pnpm compose:down`     | Stop the complete stack                |
-| `pnpm compose:studio`   | Start all five Drizzle Studio UIs      |
-| `pnpm dev`              | Start all applications and Stripe CLI  |
-| `pnpm dev:apps`         | Start applications without Stripe CLI  |
-| `pnpm dev:payments`     | Start Gateway, Payment, and Stripe CLI |
-| `pnpm dev:kitchen`      | Start Kitchen Service                  |
-| `pnpm build`            | Build every workspace                  |
-| `pnpm test`             | Run declared workspace unit tests      |
-| `pnpm test:e2e`         | Run fast Gateway E2E tests with mocks  |
-| `pnpm test:integration` | Run the real-infrastructure suite      |
-| `pnpm docs:check`       | Validate docs and report triggers      |
-| `pnpm lint`             | Run workspace linters                  |
-| `pnpm lint:fix`         | Apply workspace lint fixes             |
-| `pnpm format:check`     | Check repository formatting            |
-| `pnpm infra:up`         | Start only PostgreSQL, Redis, RabbitMQ |
-| `pnpm infra:down`       | Stop local infrastructure              |
+| Command               | Purpose                                |
+| --------------------- | -------------------------------------- |
+| `pnpm compose:up`     | Build and start the complete stack     |
+| `pnpm compose:seed`   | Seed the containerized starter catalog |
+| `pnpm compose:logs`   | Follow complete-stack container logs   |
+| `pnpm compose:down`   | Stop the complete stack                |
+| `pnpm compose:studio` | Start all five Drizzle Studio UIs      |
+| `pnpm dev`            | Start all applications and Stripe CLI  |
+| `pnpm dev:apps`       | Start applications without Stripe CLI  |
+| `pnpm dev:payments`   | Start Gateway, Payment, and Stripe CLI |
+| `pnpm dev:kitchen`    | Start Kitchen Service                  |
+| `pnpm build`          | Build every workspace                  |
+| `pnpm test`           | Run declared workspace unit tests      |
+| `pnpm test:e2e`       | Run fast Gateway E2E tests with mocks  |
+| `pnpm docs:check`     | Validate docs and report triggers      |
+| `pnpm lint`           | Run workspace linters                  |
+| `pnpm lint:fix`       | Apply workspace lint fixes             |
+| `pnpm format:check`   | Check repository formatting            |
+| `pnpm infra:up`       | Start only PostgreSQL, Redis, RabbitMQ |
+| `pnpm infra:down`     | Stop local infrastructure              |
 
 New runnable services belong under `apps/`; shared contracts and runtime libraries belong under `packages/`.

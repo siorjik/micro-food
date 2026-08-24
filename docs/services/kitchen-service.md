@@ -2,7 +2,7 @@
 title: Kitchen Service
 service: '@food/kitchen-service'
 status: implemented
-last_updated: 2026-08-18
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/kitchen-service/src/**
@@ -138,7 +138,7 @@ Its `Check` response is:
 }
 ```
 
-There is no Gateway proxy for the internal health check. The Gateway proxies only the authenticated ticket reads. Kitchen Service currently has no local test command or test files; repository builds compile it, while the multi-service E2E runner does not start it. RabbitMQ and BullMQ are disabled under `NODE_ENV=test` to avoid touching developer queues.
+There is no Gateway proxy for the internal health check. The Gateway proxies only the authenticated ticket reads. Kitchen Service currently has no local test command or test files; repository builds compile it, while the mocked E2E suite does not start it. RabbitMQ and BullMQ are disabled under `NODE_ENV=test` to avoid touching developer queues.
 
 ## Source map
 

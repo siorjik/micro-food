@@ -1,6 +1,6 @@
 ---
 title: Testing
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - .github/workflows/**
@@ -26,14 +26,11 @@ doc_sync:
 ```bash
 pnpm test
 pnpm test:e2e
-pnpm test:integration
 ```
 
 `pnpm test` recursively runs declared package-level Jest scripts. It currently fails because Gateway, Auth, and Catalog declare unit-test scripts but contain no matching tests. Order Service declares no test script.
 
-`pnpm test:e2e` runs the fast Gateway payment suite. It starts the real NestJS HTTP application, including routing, validation, JWT authentication, gRPC error mapping, throttling integration, and raw Stripe webhook handling. Redis and all downstream gRPC services are deterministic in-memory test doubles, so this command does not require Docker, PostgreSQL, Redis, RabbitMQ, or Stripe.
-
-`pnpm test:integration` runs the multi-service integration suite against isolated PostgreSQL, Redis, and RabbitMQ instances. Stripe remains a deterministic test double. Use this slower command to verify migrations, repository transactions, gRPC transport, the payment outbox, RabbitMQ delivery, and cross-service state changes.
+`pnpm test:e2e` runs the fast mocked Gateway suite. It starts the real NestJS HTTP application, including routing, validation, JWT authentication, role guards, cookie handling, gRPC error mapping, throttling integration, and raw Stripe webhook handling. Redis and all downstream gRPC services are deterministic in-memory test doubles, so this command does not require Docker, PostgreSQL, Redis, RabbitMQ, or Stripe.
 
 ## Continuous integration
 
@@ -41,7 +38,7 @@ GitHub Actions runs on pull requests, pushes to `develop`, and manual dispatches
 
 The `Quality and build` job installs the frozen pnpm lockfile, validates documentation and formatting, validates both the default and Studio Compose configurations, and builds every workspace before running non-mutating type-aware lint checks. Building first makes generated workspace types available on a clean checkout. The job also fails if contract generation changed a committed file, preventing stale generated types. Compose validation creates empty ignored service `.env` files only to satisfy Compose file resolution; it does not start containers or require secrets.
 
-The `Quality and build` job also runs `pnpm test:e2e`; no infrastructure services are needed for that step. The independent `E2E` job starts disposable PostgreSQL, Redis, and RabbitMQ service containers and runs `pnpm test:integration` against `micro_food_e2e` and Redis database `15`. The runner creates and migrates the isolated database, generates ephemeral JWT keys, builds the workspaces, and executes the multi-service HTTP/gRPC suite. Payment uses a deterministic Stripe test double, so no Stripe account or network request is required.
+After `Quality and build` succeeds, CI runs the complete mocked Gateway E2E suite in a separate `Gateway E2E` job. No infrastructure services are started for tests.
 
 The root `pnpm test` command is not a CI gate until packages with declared Jest scripts have matching unit tests. Generated Drizzle metadata is excluded from the repository-wide Prettier check; migration SQL and metadata remain reviewed as migration artifacts.
 
@@ -58,78 +55,32 @@ The fast suite replaces infrastructure at explicit application boundaries:
 - JWT signing and verification remain real and use an ephemeral P-256 key pair.
 - Gateway controllers, DTO validation, guards, service adapters, error mapping, HTTP status codes, and raw webhook bytes remain real.
 
-Mocking repositories or service clients is preferred over substituting SQLite for PostgreSQL because SQLite would not reproduce PostgreSQL schemas, constraints, locking, or transaction behavior. The mocked suite intentionally does not claim coverage for migrations, SQL, RabbitMQ acknowledgements, publisher confirms, or outbox concurrency; those belong to the integration suite.
+Gateway tests are separated by controller responsibility into Auth, Catalog, Order, and Payment suites under `apps/api-gateway/test`. Shared setup and token helpers are kept in a non-test helper module. The Gateway Jest configuration does not discover or execute tests from downstream services.
 
-## Integration architecture
-
-The root runner:
-
-1. Loads the local Auth Service environment as a base.
-2. Derives or accepts an isolated E2E database URL.
-3. Verifies that the database name contains `test` or `e2e`.
-4. Verifies that Redis uses a dedicated non-zero database.
-5. Verifies that RabbitMQ uses a dedicated vhost containing `test` or `e2e`.
-6. Creates the PostgreSQL test database when missing.
-7. Builds all workspaces.
-8. Applies Auth, Catalog, Order, and Payment migrations.
-9. Starts Gateway, Auth, Catalog, Order, and Payment in the Jest process.
-10. Runs HTTP requests across real gRPC, PostgreSQL, Redis, and RabbitMQ boundaries.
-
-Ephemeral P-256 keys are generated for the suite. Default gRPC ports are `55051`–`55054`, the database is `micro_food_e2e`, Redis database `15` is used, and RabbitMQ uses the configured E2E broker. Payment replaces outbound Stripe API operations and signature construction with a deterministic signed test double; the application boundaries remain real.
-
-## Overrides
-
-| Variable               | Purpose                                |
-| ---------------------- | -------------------------------------- |
-| `E2E_DATABASE_URL`     | Explicit safe PostgreSQL test database |
-| `E2E_REDIS_URL`        | Dedicated non-zero Redis database      |
-| `E2E_AUTH_GRPC_URL`    | Auth test address                      |
-| `E2E_CATALOG_GRPC_URL` | Catalog test address                   |
-| `E2E_ORDER_GRPC_URL`   | Order test address                     |
-| `E2E_PAYMENT_GRPC_URL` | Payment test address                   |
-| `E2E_RABBITMQ_URL`     | Dedicated E2E RabbitMQ vhost URL       |
-
-PostgreSQL, Redis, and RabbitMQ must already be reachable. The runner can create the test database but does not start Compose automatically.
-
-For a local Compose broker, create the isolated vhost once and grant the local development user access before running the suite:
-
-```bash
-docker compose exec rabbitmq rabbitmqctl add_vhost micro_food_e2e
-docker compose exec rabbitmq rabbitmqctl set_permissions -p micro_food_e2e micro_food '.*' '.*' '.*'
-pnpm test:integration
-```
-
-If the vhost already exists, skip the `add_vhost` command and reapply only the permissions when needed. CI creates the same vhost through the RabbitMQ container environment.
+Mocking repositories or service clients is preferred over substituting SQLite for PostgreSQL because SQLite would not reproduce PostgreSQL schemas, constraints, locking, or transaction behavior. The active test commands intentionally avoid PostgreSQL, Redis, RabbitMQ, Docker, and Stripe.
 
 ## Current coverage
 
 Fast mocked Gateway coverage:
 
-- JWT authentication for payment routes.
+- All Auth controller endpoints: health check, registration, login, refresh, logout, identity, user update, and password update.
+- Auth DTO normalization and validation, JWT protection, refresh-cookie creation/rotation/clearing, and authorization metadata forwarding.
+- All Catalog controller endpoints: category and menu-item creation, menu reads, multi-item reads, and single-item reads.
+- Catalog JWT protection, admin/kitchen write roles, customer rejection, DTO normalization, UUID queries, and authorization metadata forwarding.
+- All Order controller endpoints: order creation, PaymentIntent creation, and payment-status reads.
+- Order JWT authentication, request and route validation, response shapes, and authorization metadata forwarding.
 - PaymentIntent creation proxy and payment-status response shapes.
-- Authorization metadata forwarding to Order Service.
 - Raw Stripe webhook byte/signature forwarding and gRPC-to-HTTP error mapping.
-
-Real-infrastructure integration coverage:
-
-- Registration success, invalid input, and duplicate email.
-- Login success, session creation, invalid credentials, and invalid input.
-- Catalog authentication, write authorization, and menu-item reads.
-- Authentication requirement and a successful order-creation flow.
-- PaymentIntent creation and reuse through Gateway.
-- Failed-payment webhook persistence and authenticated status reads.
-- Successful and duplicate webhook delivery, outbox deduplication, and the paid-order transition.
 
 ## Known gaps
 
 - No matching unit tests in Gateway, Auth, or Catalog source trees.
-- No Order Service test command or local tests.
+- Order Service has no package-level test command or local automated tests.
 - No Payment Service test command or local tests.
 - No Kitchen Service test command or local tests.
-- RabbitMQ retry/dead-letter failure paths still lack integration coverage.
-- No BullMQ integration coverage; Kitchen disables its queue and worker under `NODE_ENV=test`.
-- Kitchen Service is not included in the multi-service E2E runner; only its compilation is currently verified automatically.
-- Refresh rotation/reuse, logout, user updates, password changes, and throttling need explicit E2E coverage.
+- Migrations, SQL transactions, `SKIP LOCKED`, publisher confirms, RabbitMQ retries/dead letters, and BullMQ are not exercised against real infrastructure.
+- Kitchen Service is compiled but not started by the mocked suite.
+- Auth and Catalog downstream gRPC error branches and actual throttling-limit exhaustion need broader E2E coverage.
 - No formal coverage threshold is configured.
 
-When adding tests, keep destructive cleanup behind the existing test database and Redis safety checks.
+New automated tests should preserve the mocked-infrastructure boundary unless the test strategy is explicitly changed.

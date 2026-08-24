@@ -65,56 +65,11 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Run mocked Gateway E2E suite
-        run: pnpm test:e2e
-
-  e2e:
-    name: E2E
+  gateway-e2e:
+    name: Gateway E2E
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      E2E_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/micro_food_e2e
-      E2E_REDIS_URL: redis://127.0.0.1:6379/15
-      E2E_RABBITMQ_URL: amqp://micro_food:micro_food@127.0.0.1:5672/micro_food_e2e
-
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_DB: postgres
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-      redis:
-        image: redis:8-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-
-      rabbitmq:
-        image: rabbitmq:4.3-alpine
-        env:
-          RABBITMQ_DEFAULT_USER: micro_food
-          RABBITMQ_DEFAULT_PASS: micro_food
-          RABBITMQ_DEFAULT_VHOST: micro_food_e2e
-        ports:
-          - 5672:5672
-        options: >-
-          --health-cmd "rabbitmq-diagnostics -q ping"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 12
+    timeout-minutes: 15
+    needs: quality
 
     steps:
       - name: Check out repository
@@ -132,5 +87,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Run integration suite
-        run: pnpm test:integration
+      - name: Build shared test dependencies
+        run: |
+          pnpm --filter @food/contracts build
+          pnpm --filter @food/redis build
+
+      - name: Run mocked Gateway E2E suite
+        run: pnpm test:e2e

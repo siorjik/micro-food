@@ -2,7 +2,7 @@
 title: Auth Service
 service: '@food/auth-service'
 status: implemented
-last_updated: 2026-08-18
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/auth-service/src/**
@@ -156,7 +156,7 @@ pnpm --filter @food/auth-service build
 pnpm --filter @food/auth-service db:studio
 ```
 
-The package declares Jest unit and E2E commands, but no unit test matches the configured `src/**/*.spec.ts` pattern. Auth flows are primarily covered by the Gateway multi-service E2E suite.
+The package declares Jest unit and E2E commands, but no unit test matches the configured `src/**/*.spec.ts` pattern. The active repository E2E suite mocks the Auth gRPC boundary.
 
 ## Source map
 

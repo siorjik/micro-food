@@ -2,7 +2,7 @@
 title: Payment Service
 service: '@food/payment-service'
 status: implemented
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/api-gateway/src/app.factory.ts
@@ -133,7 +133,7 @@ The service listens on `0.0.0.0:5054` by default. Its current gRPC `Check` respo
 
 Payment Service currently has no local test command or test files. Repository policy does not permit creating `*.spec.ts` files by default; add them only when the user explicitly requests spec-based tests.
 
-The fast Gateway E2E suite mocks the Payment gRPC boundary and requires no infrastructure. The separate integration suite starts Payment Service with a deterministic Stripe test double while retaining real HTTP, gRPC, PostgreSQL, Redis, and RabbitMQ boundaries. It covers intent reuse, a signed failed webhook, status visibility, a later successful webhook, duplicate delivery, outbox deduplication, and the eventual paid-order transition.
+The mocked Gateway E2E suite replaces the Payment gRPC boundary and requires no infrastructure. It covers payment route forwarding, status response mapping, raw webhook bytes, and gRPC failure mapping.
 
 For manual local delivery with Stripe CLI, start Gateway and Payment Service, then use the CLI-provided signing secret in Payment Service and forward events:
 
@@ -143,7 +143,7 @@ stripe listen --forward-to localhost:8080/api/v1/payments/stripe/webhook
 
 ## RabbitMQ behavior
 
-Payment's outbox publisher emits `payment.succeeded.v1`, `payment.failed.v1`, `payment.processing.v1`, and `payment.canceled.v1` to the durable `micro_food.events` topic exchange. It knows routing keys but does not declare consumer queues. Order owns `order.payment-succeeded.v1`; its failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Failed, processing, and canceled events are available for future notification or operational consumers.
+Payment's outbox publisher emits `payment.succeeded.v1`, `payment.failed.v1`, `payment.processing.v1`, and `payment.canceled.v1` to the durable `micro_food.events` topic exchange. It knows routing keys but does not declare consumer queues. `payment.succeeded.v1` requires a bound route, so it remains pending when Order has not yet declared `order.payment-succeeded.v1`. Order's consumer failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Failed, processing, and canceled events do not require a current route because their consumers are future work.
 
 ## Source map
 

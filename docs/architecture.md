@@ -1,6 +1,6 @@
 ---
 title: Architecture
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/**/src/**
@@ -62,7 +62,9 @@ Order Service -----> Payment Service -----> payment schema -----> Stripe API
 
 Stripe webhook -----> API Gateway -----> Payment Service -----> RabbitMQ -----> Order Service
                                                                                  |
-                                                                                 +-----> RabbitMQ -----> Kitchen Service
+                                                                                 +-----> orders outbox
+
+orders outbox -----> RabbitMQ -----> Kitchen Service
 ```
 
 All services currently share one PostgreSQL database server and database, but schema ownership is exclusive. Services must not query another service's schema directly. Order Service obtains catalog data through gRPC and stores checkout snapshots rather than joining Catalog tables.
@@ -93,15 +95,15 @@ Stripe webhooks do not use customer JWT authentication. Gateway preserves the ra
 - Catalog changes between lookup and order persistence are not covered by a distributed transaction.
 - Payment Service owns durable payment state, Stripe webhook-event deduplication, and its publication outbox; Stripe remains the provider authority and Order owns order state.
 - Kitchen ticket records are local preparation projections; `order_id` is an external identity reference without a cross-schema foreign key.
-- Payment's outbox publishes succeeded, failed, processing, and canceled lifecycle events. RabbitMQ carries `payment.succeeded.v1` to Order with three delayed retries and a dead-letter queue.
-- After the paid transition, Order publishes deterministic `order.paid.v1`; Kitchen owns its consumer queue and creates tickets idempotently through a unique `order_id`.
+- Payment's outbox publishes succeeded, failed, processing, and canceled lifecycle events. `payment.succeeded.v1` requires a bound route; RabbitMQ carries it to Order with three delayed retries and a dead-letter queue.
+- Order records deterministic `order.paid.v1` in its outbox transactionally with the paid transition. Its continuously polling publisher starts with an immediate flush, claims batches across instances, requires a bound route, publishes with RabbitMQ confirmation, and records success or failure without holding a database transaction open. Kitchen owns its consumer queue and creates tickets idempotently through a unique `order_id`.
 - BullMQ carries only Kitchen-local delayed simulation jobs. Conditional database updates keep PostgreSQL authoritative and make repeated jobs harmless.
 - Payment owns the transactional outbox and event publisher. Order owns its success queue, binding, retry policy, parser selection, and domain handler; the shared package does not hardcode either service's topology.
 - Order updates only a pending order whose stored total matches the verified Stripe payment amount. Repeated success deliveries leave an already-paid matching order unchanged.
 
 ## Synchronous failure behavior
 
-Gateway maps known gRPC errors to HTTP responses. Order creation depends synchronously on Catalog. Payment initiation depends synchronously on Order, Payment, PostgreSQL, and Stripe; the persisted provider mapping makes retried requests return the same PaymentIntent. Stripe webhook acknowledgement waits for signature verification and the Payment database transaction, not RabbitMQ. The outbox retries broker publication independently. Order consumer failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Order acknowledges payment success only after publishing `order.paid.v1`; Kitchen ticket-ingestion failures similarly retry and then move to `kitchen.order-paid.v1.dead`. BullMQ retries simulation jobs three times with exponential backoff.
+Gateway maps known gRPC errors to HTTP responses. Order creation depends synchronously on Catalog. Payment initiation depends synchronously on Order, Payment, PostgreSQL, and Stripe; the persisted provider mapping makes retried requests return the same PaymentIntent. Stripe webhook acknowledgement waits for signature verification and the Payment database transaction, not RabbitMQ. The outbox retries broker publication independently. Order consumer failures retry three times after five-second delays, then move to `order.payment-succeeded.v1.dead`. Order acknowledges payment success after its paid-state/outbox transaction commits; its publisher retries broker delivery independently. Kitchen ticket-ingestion failures similarly retry and then move to `kitchen.order-paid.v1.dead`. BullMQ retries simulation jobs three times with exponential backoff.
 
 ## Extension rules
 

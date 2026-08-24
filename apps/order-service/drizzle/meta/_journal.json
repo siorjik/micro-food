@@ -15,6 +15,13 @@
       "when": 1786981011597,
       "tag": "0001_create-order-items",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787566187137,
+      "tag": "0002_add-order-outbox",
+      "breakpoints": true
     }
   ]
 }

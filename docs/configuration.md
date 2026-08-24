@@ -1,6 +1,6 @@
 ---
 title: Configuration
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/**/src/**
@@ -174,4 +174,4 @@ Use `localhost` addresses when applications run directly on the development mach
 
 Use a Stripe test-mode API key and the signing secret for the exact local or Dashboard webhook endpoint during development. Both secrets belong only in Payment Service and must never be exposed to clients, other services, logs, or committed environment files. Stripe CLI and Dashboard endpoints use different signing secrets.
 
-`STRIPE_CURRENCY` must be a lowercase three-letter currency code and is owned by Payment Service; it is not included in gRPC requests. Payment retention values must be positive integers. Cleanup removes only webhook records and published outbox messages older than the configured retention; payment rows and pending messages are preserved. Order, Payment, and Kitchen disable RabbitMQ connections under `NODE_ENV=test` unless the explicit test-only `RABBITMQ_ENABLED=true` override is present. The real-infrastructure integration setup uses that override with `E2E_RABBITMQ_URL`; the fast Gateway E2E suite uses in-memory client doubles and cannot publish into a developer queue. Kitchen also disables BullMQ in test mode.
+`STRIPE_CURRENCY` must be a lowercase three-letter currency code and is owned by Payment Service; it is not included in gRPC requests. Payment retention values must be positive integers. Cleanup removes only webhook records and published outbox messages older than the configured retention; payment rows and pending messages are preserved. Order and Payment disable RabbitMQ connections under `NODE_ENV=test` unless the explicit test-only `RABBITMQ_ENABLED=true` override is present. Kitchen always disables RabbitMQ and BullMQ in test mode. The active E2E suite uses in-memory doubles and cannot publish into a developer queue.

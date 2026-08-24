@@ -1,6 +1,6 @@
 import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
-import { RabbitMqPublisher } from '@food/messaging'
+import { PAYMENT_SUCCEEDED_ROUTING_KEY, RabbitMqPublisher } from '@food/messaging'
 import { PaymentRepository } from '../repositories/payment.repository'
 
 const POLL_INTERVAL_MS = 250
@@ -45,7 +45,10 @@ export class PaymentOutboxPublisher implements OnModuleInit, OnApplicationShutdo
   private async flush(): Promise<void> {
     try {
       await this.repository.publishPendingEvents(async (record) => {
-        await this.rabbitMq.publishEvent(record.routingKey, record.payload, { messageId: record.messageId })
+        await this.rabbitMq.publishEvent(record.routingKey, record.payload, {
+          mandatory: record.routingKey === PAYMENT_SUCCEEDED_ROUTING_KEY,
+          messageId: record.messageId
+        })
         this.logger.log(`🐇 Payment event published eventId=${record.messageId} type=${record.routingKey}`)
       })
     } catch (error: unknown) {

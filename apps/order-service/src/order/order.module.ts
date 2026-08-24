@@ -3,12 +3,13 @@ import { ClientsModule, Transport } from '@nestjs/microservices'
 import { CATALOG_PROTO_PATH, CATALOG_V1_PACKAGE_NAME } from '@food/contracts/catalog'
 import { PAYMENT_PROTO_PATH, PAYMENT_V1_PACKAGE_NAME } from '@food/contracts/payment'
 import { DatabaseModule } from '../db'
+import { OrderOutboxRepository } from '../repositories/order-outbox.repository'
 import { OrderRepository } from '../repositories/order.repository'
 import { CatalogClientService } from './catalog-client.service'
 import { GrpcJwtAuthGuard } from './grpc-jwt-auth.guard'
 import { CATALOG_GRPC_CLIENT, PAYMENT_GRPC_CLIENT } from './order.constants'
 import { OrderController } from './order.controller'
-import { OrderPaidPublisher } from './order-paid.publisher'
+import { OrderOutboxPublisher } from './order-outbox.publisher'
 import { OrderService } from './order.service'
 import { PaymentClientService } from './payment-client.service'
 import { PaymentSucceededConsumer } from './payment-succeeded.consumer'
@@ -41,9 +42,10 @@ import { PaymentSucceededConsumer } from './payment-succeeded.consumer'
   providers: [
     OrderService,
     OrderRepository,
+    OrderOutboxRepository,
+    OrderOutboxPublisher,
     CatalogClientService,
     PaymentClientService,
-    OrderPaidPublisher,
     PaymentSucceededConsumer,
     GrpcJwtAuthGuard
   ]

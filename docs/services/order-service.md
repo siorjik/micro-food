@@ -2,7 +2,7 @@
 title: Order Service
 service: '@food/order-service'
 status: implemented
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/order-service/src/**
@@ -33,8 +33,9 @@ Order Service owns order creation, persistence, and order status. It calls Catal
 - Insert the order and all items in one PostgreSQL transaction.
 - Verify order ownership and pending status before requesting a PaymentIntent with the stored total.
 - Proxy owned payment-status reads from Payment Service without exposing an unauthenticated Payment RPC.
-- Consume `payment.succeeded.v1` and idempotently change a matching pending order to `paid`.
-- Publish `order.paid.v1` after accepting either a new or repeated matching payment-success event.
+- Consume `payment.succeeded.v1`, idempotently change a matching pending order to `paid`, and insert its `order.paid.v1` outbox event in the same transaction.
+- Acknowledge `payment.succeeded.v1` after the paid state and deterministic outbox event commit together.
+- Publish pending `order.paid.v1` events continuously, including an immediate flush after every startup.
 
 Clients cannot provide a customer ID, price, total, status, or snapshot value.
 
@@ -92,12 +93,17 @@ This preserves the commercial record if Catalog data changes later. The Catalog 
 
 Order Service owns the `orders` schema.
 
-| Table                | Important fields                                          | Notes                           |
-| -------------------- | --------------------------------------------------------- | ------------------------------- |
-| `orders.orders`      | `id`, `customer_id`, `status`, `total_amount`, timestamps | New orders default to `pending` |
-| `orders.order_items` | order/menu IDs, snapshots, quantity, total price          | Deleted with the owning order   |
+| Table                | Important fields                                                   | Notes                                       |
+| -------------------- | ------------------------------------------------------------------ | ------------------------------------------- |
+| `orders.orders`      | `id`, `customer_id`, `status`, `total_amount`, timestamps          | New orders default to `pending`             |
+| `orders.order_items` | order/menu IDs, snapshots, quantity, total price                   | Deleted with the owning order               |
+| `orders.outbox`      | message identity, payload, attempts, lease, publication timestamps | Reserved for durable order-event publishing |
 
 Defined order statuses are `pending`, `paid`, `preparing`, `ready`, and `cancelled`. New orders start as `pending`; a matching verified payment-success event implements the `pending` to `paid` transition. Customer, order, and menu-item lookup indexes support future reads. There is intentionally no cross-schema foreign key to Auth, Catalog, or Payment.
+
+Payment reconciliation inserts the deterministic outbox event transactionally. The outbox repository atomically claims batches with `FOR UPDATE SKIP LOCKED`, records `locked_by`, and gives each claim an expiring `locked_until` lease. This prevents simultaneous claims across Order instances and allows recovery after a worker crash.
+
+The publisher starts an immediate flush during application initialization and continues polling every 250 milliseconds without overlapping flushes. It sends claimed events outside the claim transaction, requires a bound RabbitMQ route, and waits for publisher confirmation. An unroutable event remains unpublished and retries after Kitchen declares its queue. The publisher marks an event published only while it still owns the lease; publication failures increment `attempts`, record `last_error`, and release the lease. A crash after RabbitMQ confirmation but before `published_at` can still cause duplicate delivery.
 
 ## Payment flow
 
@@ -112,14 +118,16 @@ CreateOrderPayment request
 
 payment.succeeded.v1
   -> require the event amount to match the stored order total
-  -> update pending to paid
+  -> update pending to paid and insert order.paid.v1 in one transaction
   -> accept a repeated matching event when the order is already paid
-  -> publish order.paid.v1 with a deterministic event ID
+  -> keep one outbox row through its deterministic event ID
+  -> acknowledge payment.succeeded.v1 after the transaction commits
+  -> outbox publisher delivers order.paid.v1 independently
 ```
 
 Order never trusts a client-supplied amount. Monetary values cross gRPC and RabbitMQ boundaries as two-decimal strings and are converted to integer cents inside Payment for Stripe. Payment persists one provider mapping per order and retrieves the stored PaymentIntent on repeated requests. A failed attempt leaves the order pending and is visible through `GetOrderPayment`; only a verified matching success changes order state. Order owns the `order.payment-succeeded.v1` queue, its `payment.succeeded.v1` binding, and its three-retry/five-second-delay policy; the shared messaging consumer applies that configuration and routes exhausted messages to `order.payment-succeeded.v1.dead`.
 
-Order publishes `order.paid.v1` only after its database accepts the payment. Publication is awaited before the incoming payment message is acknowledged. If publication fails, RabbitMQ redelivers the payment event; Order accepts the already-paid state and republishes the same deterministic `order:<order-id>:paid:v1` event. Downstream consumers must still be idempotent because a crash after publisher confirmation but before acknowledgement can produce a duplicate.
+Order records `order.paid.v1` in the same transaction that accepts the payment, then acknowledges the incoming payment message. Repeated delivery accepts the already-paid state and keeps one `order:<order-id>:paid:v1` outbox row. The independent publisher delivers pending events after startup and during normal operation. Downstream consumers must remain idempotent.
 
 ```bash
 pnpm --filter @food/order-service db:generate <migration-name>
@@ -163,15 +171,15 @@ pnpm dev:order
 pnpm --filter @food/order-service build
 ```
 
-Order Service currently has no package-level test script or local test files. The Gateway E2E suite verifies payment initiation and reuse, failure-status reads, webhook success, duplicate delivery, and the resulting paid-order transition.
+Order Service currently has no package-level test command or local automated tests. The Gateway mocked E2E suite covers only the Gateway Order controller and its mocked gRPC boundary; it does not execute Order Service or outbox tests.
 
 ## Source map
 
 ```text
 apps/order-service/
-├── src/order/            # RPC, checkout/payment logic, clients, JWT guard, and RabbitMQ consumer
+├── src/order/            # RPC, checkout/payment logic, clients, JWT guard, consumer, and outbox publisher
 ├── src/db/               # Drizzle connection and Orders schema
-├── src/repositories/     # Transactional order persistence
+├── src/repositories/     # Transactional order persistence and multi-instance outbox claiming
 └── drizzle/              # SQL migrations and metadata
 ```
 

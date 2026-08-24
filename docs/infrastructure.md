@@ -1,6 +1,6 @@
 ---
 title: Infrastructure
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - compose.yaml
@@ -82,9 +82,9 @@ Drizzle Studio services are opt-in through the `studio` profile and bind only to
 - API Gateway connects to Redis for shared throttling state.
 - Kitchen uses BullMQ on Redis for delayed preparation simulation jobs.
 - `@food/redis` manages the Redis client lifecycle and graceful shutdown.
-- Payment publishes succeeded, failed, processing, and canceled lifecycle events from its PostgreSQL outbox. Order consumes `payment.succeeded.v1`; Order and Kitchen use RabbitMQ for `order.paid.v1` delivery.
+- Payment publishes succeeded, failed, processing, and canceled lifecycle events from its PostgreSQL outbox. Order consumes `payment.succeeded.v1`, transactionally records `order.paid.v1` in its own outbox, and publishes claimed batches with RabbitMQ confirmation and ownership-checked database updates.
 - Order retries failed payment-success messages three times, then routes them to `order.payment-succeeded.v1.dead`.
-- `@food/messaging` supplies the generic connection, confirmed publisher, and retrying consumer. Payment owns its transactional outbox and publication while Order owns the queue, binding, and retry configuration.
+- `@food/messaging` supplies the generic connection, confirmed publisher, mandatory-route detection, and retrying consumer. Durable outbox events that require a consumer route remain pending when RabbitMQ returns them as unroutable.
 - API Gateway receives Stripe webhook HTTPS requests and forwards them to Payment Service over gRPC for signature verification and transactional persistence. Payment's outbox publishes independently.
 - Order calls Payment over gRPC, and Payment uses Stripe as an external HTTPS dependency for PaymentIntent creation.
 
@@ -96,8 +96,8 @@ Feature-specific Redis behavior belongs outside `@food/redis`. The package provi
 - Redis is required for Gateway startup; throttling has no in-memory fallback.
 - RabbitMQ is required for Order, Payment, and Kitchen startup, but no public health endpoint reports it.
 - Redis is required for Kitchen simulation startup. BullMQ uses separate fail-fast producer and persistent worker connections rather than Gateway's generic Redis client.
-- On a new RabbitMQ broker, start Order Service before accepting payment webhooks so it can declare its durable payment-success queue. Once declared, the queue survives Order restarts and retains events while Order is offline.
-- Start Kitchen at least once before relying on paid-order delivery so it can declare `kitchen.order-paid.v1`; the durable queue then retains events while Kitchen is offline.
+- Order owns and declares `order.payment-succeeded.v1`; Kitchen owns and declares `kitchen.order-paid.v1`. Both queues are durable and retain events while their consumer is offline after declaration.
+- Payment requires a route for `payment.succeeded.v1`, and Order requires a route for `order.paid.v1`. On a fresh broker, unroutable events remain pending in the owning outbox and retry after the consumer declares its queue, so application startup order does not lose these lifecycle events.
 - The local stack shares one Redis instance for convenience. Production deployments should isolate durable BullMQ jobs from disposable throttling state when independent scaling or failure boundaries are required.
 - RabbitMQ lifecycle logs use `🐇` for connection and publication activity, `🔁` for scheduled retries, and `☠️` for dead-lettered messages.
 - Stripe CLI webhook forwarding is not containerized; run `pnpm dev:stripe` on the host when local webhook delivery is required.

@@ -1,7 +1,16 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { ORDER_PAID_ROUTING_KEY, type OrderPaidEvent } from '@food/messaging'
 import { and, eq } from 'drizzle-orm'
 import { DATABASE_CONNECTION, type Database } from '../db'
-import { orderItems, orders, type NewOrder, type NewOrderItem, type Order, type OrderItem } from '../db/schema'
+import {
+  orderItems,
+  orderOutbox,
+  orders,
+  type NewOrder,
+  type NewOrderItem,
+  type Order,
+  type OrderItem
+} from '../db/schema'
 
 export interface CreateOrderInput {
   order: Pick<NewOrder, 'customerId' | 'totalAmount'>
@@ -39,18 +48,39 @@ export class OrderRepository {
     return order
   }
 
-  async markPaid(orderId: string, totalAmount: string): Promise<'paid' | 'already_paid'> {
-    const [updated] = await this.db
-      .update(orders)
-      .set({ status: 'paid' })
-      .where(and(eq(orders.id, orderId), eq(orders.status, 'pending'), eq(orders.totalAmount, totalAmount)))
-      .returning({ id: orders.id })
+  markPaidAndEnqueue(orderId: string, totalAmount: string, occurredAt: string): Promise<'paid' | 'already_paid'> {
+    return this.db.transaction(async (transaction) => {
+      const [updated] = await transaction
+        .update(orders)
+        .set({ status: 'paid' })
+        .where(and(eq(orders.id, orderId), eq(orders.status, 'pending'), eq(orders.totalAmount, totalAmount)))
+        .returning({ id: orders.id })
 
-    if (updated) return 'paid'
+      let status: 'paid' | 'already_paid' = 'paid'
+      if (!updated) {
+        const [order] = await transaction.select().from(orders).where(eq(orders.id, orderId)).limit(1)
+        if (order?.status !== 'paid' || order.totalAmount !== totalAmount) {
+          throw new Error(`Payment does not match a pending order: ${orderId}`)
+        }
+        status = 'already_paid'
+      }
 
-    const [order] = await this.db.select().from(orders).where(eq(orders.id, orderId)).limit(1)
-    if (order?.status === 'paid' && order.totalAmount === totalAmount) return 'already_paid'
+      const event = {
+        eventId: `order:${orderId}:paid:v1`,
+        occurredAt,
+        orderId
+      } satisfies OrderPaidEvent
 
-    throw new Error(`Payment does not match a pending order: ${orderId}`)
+      await transaction
+        .insert(orderOutbox)
+        .values({
+          routingKey: ORDER_PAID_ROUTING_KEY,
+          messageId: event.eventId,
+          payload: event
+        })
+        .onConflictDoNothing({ target: orderOutbox.messageId })
+
+      return status
+    })
   }
 }

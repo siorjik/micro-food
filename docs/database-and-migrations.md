@@ -1,6 +1,6 @@
 ---
 title: Database and Migrations
-last_updated: 2026-08-20
+last_updated: 2026-08-24
 doc_sync:
   triggers:
     - apps/*/src/db/**
@@ -24,7 +24,7 @@ Auth, Catalog, Order, Payment, and Kitchen use PostgreSQL through Drizzle ORM. T
 | --------------- | --------- | --------------------------------------------- |
 | Auth Service    | `auth`    | `users`, `sessions`                           |
 | Catalog Service | `catalog` | `categories`, `menu_items`                    |
-| Order Service   | `orders`  | `orders`, `order_items`                       |
+| Order Service   | `orders`  | `orders`, `order_items`, `outbox`             |
 | Payment Service | `payment` | `payments`, `stripe_webhook_events`, `outbox` |
 | Kitchen Service | `kitchen` | `kitchen_tickets`                             |
 
@@ -71,8 +71,9 @@ Do not edit an already-applied migration to represent a new change. Add a new mi
 - Auth refresh rotation performs a conditional hash replacement to prevent competing reuse.
 - Catalog seed inserts categories and items in one transaction.
 - Order creation inserts the order and all order items in one transaction.
+- Order payment reconciliation changes a matching order to `paid` and inserts its deterministic outbox event in one transaction. Pending events are atomically claimed across instances with `FOR UPDATE SKIP LOCKED` and expiring leases. Confirmed publication is recorded only by the lease owner; failed attempts are recorded and released for retry by the continuous publisher.
 - Payment creation reserves one record per order before calling Stripe. Webhook receipt, lifecycle transition, provider-event deduplication, and outbox insertion share one transaction.
-- Order payment reconciliation conditionally changes only a matching `pending` order to `paid`; a repeated matching success is accepted without another transition.
+- Repeated matching payment success is accepted without another order transition or duplicate outbox row.
 - Kitchen tickets default to `queued`; a unique `order_id` makes RabbitMQ redelivery idempotent. BullMQ simulation jobs conditionally populate `started_at` and `ready_at` during lifecycle transitions.
 - Database checks reinforce normalized auth values, valid names, non-negative prices, positive quantities, and valid session timestamps.
 - Update triggers maintain `updated_at` columns.
