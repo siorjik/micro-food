@@ -24,7 +24,7 @@ doc_sync:
 
 ## Metrics
 
-API Gateway and Auth Service expose Prometheus metrics through dedicated HTTP listeners on port `9091` by default. Compose does not publish these ports; Prometheus reaches `api-gateway:9091/metrics` and `auth-service:9091/metrics` through the internal network. In both applications, `METRICS_ENABLED` accepts `true` or `false` and defaults to `true`; `METRICS_PORT` accepts an integer from 1 through 65535 and defaults to `9091`. Invalid values fail startup.
+API Gateway and Auth Service expose Prometheus metrics through dedicated HTTP listeners. For host development, Gateway defaults to `9091` and Auth defaults to `9092`, avoiding a port conflict when `pnpm dev` runs both. Compose explicitly uses container-local port `9091` for each application; those ports are not published, and Prometheus reaches `api-gateway:9091/metrics` and `auth-service:9091/metrics` through the internal network. In both applications, `METRICS_ENABLED` accepts `true` or `false`; `METRICS_PORT` accepts an integer from 1 through 65535. Invalid values fail startup.
 
 The registry includes the standard `prom-client` Node.js and process metrics plus:
 
@@ -43,6 +43,8 @@ The registry includes the standard `prom-client` Node.js and process metrics plu
 Gateway routes are recorded as Nest/Express templates such as `/api/v1/orders/:id`; unmatched paths use the fixed `unmatched` value. Auth gRPC method/status, operation/outcome, and revocation-reason labels are fixed bounded values. Request IDs, raw paths, IP addresses, customer or user IDs, session IDs, emails, tokens, and PaymentIntent IDs are never metric labels.
 
 Run `pnpm monitoring:up` to start the profiled Prometheus and Grafana services. Prometheus scrapes itself, Gateway, and Auth every five seconds and keeps seven days of local data. Grafana provisions the Prometheus data source and three dashboards in the **Micro Food** folder: **API Gateway HTTP**, **Auth Service**, and **Node.js Runtime**. The runtime dashboard covers both instrumented jobs and is a repository-pinned adaptation of Grafana Labs dashboard 14058 revision 1; it does not download mutable dashboard content during startup.
+
+For applications running through `pnpm dev` or `pnpm dev:apps`, use `pnpm monitoring:dev:up`. This starts only Prometheus and Grafana in Docker and scrapes `host.docker.internal:9091` for Gateway and `host.docker.internal:9092` for Auth. The development Compose file adds the Linux `host-gateway` mapping; Docker Desktop supplies the same hostname on macOS and Windows. The full-container and host-development modes provision the same dashboards but use separate Compose projects and named volumes. They cannot run simultaneously because both publish the same Prometheus and Grafana host ports. `pnpm monitoring:dev:down` stops and removes only the development Prometheus/Grafana containers, preserving their volumes and all application/infrastructure containers.
 
 ## Configuration
 

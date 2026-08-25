@@ -15,4 +15,4 @@ Canonical documentation: [docs/services/api-gateway.md](../../docs/services/api-
 
 Shared logging and metrics documentation: [docs/observability.md](../../docs/observability.md).
 
-Start from the repository root with `pnpm dev:gateway`.
+Start from the repository root with `pnpm dev:gateway`; use `pnpm monitoring:dev:up` to scrape the host listener on port `9091`.

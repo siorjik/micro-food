@@ -15,4 +15,4 @@ Canonical documentation: [docs/services/auth-service.md](../../docs/services/aut
 
 Shared logging and metrics documentation: [docs/observability.md](../../docs/observability.md).
 
-Start from the repository root with `pnpm dev:auth`.
+Start from the repository root with `pnpm dev:auth`; use `pnpm monitoring:dev:up` to scrape the host listener on port `9092`.

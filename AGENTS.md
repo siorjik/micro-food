@@ -245,6 +245,7 @@ When behavior changes, add or update tests at the lowest useful level. A success
 - Do not commit application secrets or generated local credentials.
 - Keep environment variable documentation synchronized with required values, defaults, consumers, and validation.
 - Use `localhost` for host-run applications and Compose service names for container-to-container connections.
+- Host-run Gateway and Auth metrics use ports `9091` and `9092`; containerized Auth is explicitly overridden back to internal port `9091`.
 - `COOKIE_DOMAIN` must remain a hostname without protocol, port, or path.
 - `pnpm dev` runs all applications plus Stripe CLI; `pnpm dev:payments` is the focused Gateway and Payment workflow. Both require running Redis, an authenticated Stripe CLI, and a matching local webhook signing secret. Use `pnpm dev:apps` when Stripe forwarding is intentionally not needed.
 

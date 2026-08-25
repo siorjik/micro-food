@@ -369,6 +369,8 @@ services:
     environment:
       NODE_ENV: production
       AUTH_GRPC_URL: 0.0.0.0:5051
+      METRICS_ENABLED: 'true'
+      METRICS_PORT: 9091
       DATABASE_URL: postgresql://${POSTGRES_USER:-micro_food}:${POSTGRES_PASSWORD:-micro_food}@postgres:5432/${POSTGRES_DB:-micro_food}
     depends_on:
       auth-migrate:

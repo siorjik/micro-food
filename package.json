@@ -27,6 +27,8 @@
     "monitoring:up": "docker compose --parallel 1 --profile monitoring up -d --build --wait prometheus grafana",
     "monitoring:logs": "docker compose --profile monitoring logs -f prometheus grafana api-gateway",
     "monitoring:down": "docker compose --profile monitoring rm --stop --force prometheus grafana",
+    "monitoring:dev:up": "docker compose --project-name micro-food-monitoring-dev --project-directory . -f infrastructure/monitoring/compose.dev.yaml up -d --wait prometheus grafana",
+    "monitoring:dev:down": "docker compose --project-name micro-food-monitoring-dev --project-directory . -f infrastructure/monitoring/compose.dev.yaml rm --stop --force prometheus grafana",
     "dev": "node scripts/dev-workspace.mjs --all",
     "dev:apps": "pnpm -r --parallel --if-present run start:dev",
     "start": "pnpm -r --parallel --if-present run start",

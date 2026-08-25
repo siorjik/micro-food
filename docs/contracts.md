@@ -43,6 +43,8 @@ pnpm contracts:build
 
 `x-request-id` correlation travels through existing gRPC metadata and does not change protobuf messages or generated types. It is operational context rather than a domain contract field.
 
+Switching between containerized and host-development Prometheus targets changes only scrape addresses and metrics ports; it does not change protobuf services or messages.
+
 ## Imports
 
 Applications must use declared package exports:

@@ -71,6 +71,16 @@ pnpm monitoring:up
 
 This command starts the complete dependency path required by the Gateway, exposes Prometheus at [http://localhost:9090](http://localhost:9090), and exposes Grafana at [http://localhost:3000](http://localhost:3000). Sign in with the root `.env` Grafana credentials; the Prometheus data source plus Gateway, Auth, and shared Node.js runtime dashboards are provisioned automatically. Run `pnpm monitoring:down` to stop and remove only the Prometheus and Grafana containers while retaining their named-volume data and the application containers.
 
+When applications run on the host, use the development monitoring mode instead:
+
+```bash
+pnpm infra:up
+pnpm monitoring:dev:up
+pnpm dev:apps
+```
+
+Prometheus and Grafana remain containerized, but Prometheus scrapes the host-run Gateway on `9091` and Auth on `9092`. Use `pnpm dev` instead of `pnpm dev:apps` when Stripe forwarding is also required. Stop and remove only the development monitoring containers with `pnpm monitoring:dev:down`; named-volume data and infrastructure containers remain.
+
 Start Drizzle Studio for every database-owning service:
 
 ```bash
@@ -180,6 +190,8 @@ Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/do
 | `pnpm monitoring:up`       | Start the Gateway dependency path, Prometheus, and Grafana              |
 | `pnpm monitoring:logs`     | Follow Prometheus, Grafana, and Gateway logs                            |
 | `pnpm monitoring:down`     | Remove Prometheus and Grafana containers while retaining their volumes  |
+| `pnpm monitoring:dev:up`   | Monitor host-run Gateway and Auth from containerized monitoring         |
+| `pnpm monitoring:dev:down` | Remove development monitoring containers while retaining their volumes  |
 | `pnpm dev`                 | Run all applications and local Stripe webhook forwarding                |
 | `pnpm dev:apps`            | Run all applications without Stripe webhook forwarding                  |
 | `pnpm dev:payments`        | Run Gateway, Payment Service, and local Stripe webhook forwarding       |

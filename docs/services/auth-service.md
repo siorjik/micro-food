@@ -139,7 +139,7 @@ Create `apps/auth-service/.env` locally.
 | --------------------------- | -------- | ----------------- | ---------------------------------- |
 | `AUTH_GRPC_URL`             | No       | `0.0.0.0:5051`    | gRPC listen address                |
 | `METRICS_ENABLED`           | No       | `true`            | Enable the internal metrics server |
-| `METRICS_PORT`              | No       | `9091`            | Internal Prometheus listener port  |
+| `METRICS_PORT`              | No       | `9092`            | Prometheus listener port           |
 | `DATABASE_URL`              | Yes      | —                 | PostgreSQL connection URL          |
 | `JWT_ACCESS_PRIVATE`        | Yes      | —                 | Base64-encoded P-256 private key   |
 | `JWT_ACCESS_PUBLIC`         | Yes      | —                 | Matching base64-encoded public key |
@@ -154,7 +154,7 @@ The service connects to PostgreSQL during startup and fails fast if the connecti
 
 Auth exposes default Node.js/process metrics plus gRPC handler counts, duration, and in-flight requests. It also records bounded outcomes for access-token checks, registration, login, refresh, logout, profile updates, password changes, and session-revocation operations. Metric labels contain only normalized method names, gRPC status names, operation names, outcomes, and revocation reasons; identity, session, request, email, and token values are excluded.
 
-In Compose, Prometheus reaches `auth-service:9091/metrics` over the internal network. Start the stack with `pnpm monitoring:up`, then open the provisioned **Auth Service** dashboard in Grafana. Use the shared **Node.js Runtime** dashboard with the `auth-service` job selected for process metrics.
+For host development, Auth uses `localhost:9092/metrics` so it does not conflict with Gateway on `9091`; `pnpm monitoring:dev:up` configures Prometheus for those host ports. In Compose, Auth is overridden to container-local port `9091`, and Prometheus reaches `auth-service:9091/metrics`. Open the provisioned **Auth Service** dashboard in Grafana and use the shared **Node.js Runtime** dashboard with the `auth-service` job selected for process metrics.
 
 ## Development and testing
 

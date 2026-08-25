@@ -73,8 +73,11 @@ For host-based application development, start only the infrastructure and then u
 
 ```bash
 pnpm infra:up
+pnpm monitoring:dev:up
 pnpm dev
 ```
+
+The development monitoring command runs only Prometheus and Grafana in Docker and scrapes the host-run Gateway and Auth processes.
 
 ## Remove local Docker data
 
@@ -148,27 +151,29 @@ The [documentation index](docs/README.md) is the canonical guide.
 
 ## Common commands
 
-| Command                | Purpose                                  |
-| ---------------------- | ---------------------------------------- |
-| `pnpm compose:up`      | Build and start the complete stack       |
-| `pnpm compose:seed`    | Seed the containerized starter catalog   |
-| `pnpm compose:logs`    | Follow complete-stack container logs     |
-| `pnpm compose:down`    | Stop the complete stack                  |
-| `pnpm compose:studio`  | Start all five Drizzle Studio UIs        |
-| `pnpm monitoring:up`   | Start Prometheus and Grafana             |
-| `pnpm monitoring:down` | Remove Prometheus and Grafana containers |
-| `pnpm dev`             | Start all applications and Stripe CLI    |
-| `pnpm dev:apps`        | Start applications without Stripe CLI    |
-| `pnpm dev:payments`    | Start Gateway, Payment, and Stripe CLI   |
-| `pnpm dev:kitchen`     | Start Kitchen Service                    |
-| `pnpm build`           | Build every workspace                    |
-| `pnpm test`            | Run declared workspace unit tests        |
-| `pnpm test:component`  | Run Gateway component tests              |
-| `pnpm docs:check`      | Validate docs and change-trigger reviews |
-| `pnpm lint`            | Run workspace linters                    |
-| `pnpm lint:fix`        | Apply workspace lint fixes               |
-| `pnpm format:check`    | Check repository formatting              |
-| `pnpm infra:up`        | Start only PostgreSQL, Redis, RabbitMQ   |
-| `pnpm infra:down`      | Stop local infrastructure                |
+| Command                    | Purpose                                  |
+| -------------------------- | ---------------------------------------- |
+| `pnpm compose:up`          | Build and start the complete stack       |
+| `pnpm compose:seed`        | Seed the containerized starter catalog   |
+| `pnpm compose:logs`        | Follow complete-stack container logs     |
+| `pnpm compose:down`        | Stop the complete stack                  |
+| `pnpm compose:studio`      | Start all five Drizzle Studio UIs        |
+| `pnpm monitoring:up`       | Monitor containerized Gateway and Auth   |
+| `pnpm monitoring:down`     | Remove Prometheus and Grafana containers |
+| `pnpm monitoring:dev:up`   | Monitor host-run Gateway and Auth        |
+| `pnpm monitoring:dev:down` | Remove development monitoring containers |
+| `pnpm dev`                 | Start all applications and Stripe CLI    |
+| `pnpm dev:apps`            | Start applications without Stripe CLI    |
+| `pnpm dev:payments`        | Start Gateway, Payment, and Stripe CLI   |
+| `pnpm dev:kitchen`         | Start Kitchen Service                    |
+| `pnpm build`               | Build every workspace                    |
+| `pnpm test`                | Run declared workspace unit tests        |
+| `pnpm test:component`      | Run Gateway component tests              |
+| `pnpm docs:check`          | Validate docs and change-trigger reviews |
+| `pnpm lint`                | Run workspace linters                    |
+| `pnpm lint:fix`            | Apply workspace lint fixes               |
+| `pnpm format:check`        | Check repository formatting              |
+| `pnpm infra:up`            | Start only PostgreSQL, Redis, RabbitMQ   |
+| `pnpm infra:down`          | Stop local infrastructure                |
 
 New runnable services belong under `apps/`; shared contracts and runtime libraries belong under `packages/`.

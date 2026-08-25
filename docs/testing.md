@@ -32,6 +32,8 @@ pnpm test:component
 
 `pnpm test:component` runs the fast Gateway component test suite. It starts the real NestJS HTTP application, including HTTP metrics collection, request logging, routing, validation, JWT authentication, role guards, cookie handling, gRPC error mapping, throttling behavior, Swagger setup, and raw Stripe webhook handling used by the production bootstrap. Dedicated Gateway and Auth metrics listeners belong to their `main.ts` bootstraps and are not opened by component tests. Redis and all downstream gRPC services are deterministic in-memory test doubles, so this command does not require Docker, PostgreSQL, Redis, RabbitMQ, Prometheus, Grafana, or Stripe.
 
+The full-container and host-development monitoring modes are operational workflows, not test runners. Validate both Compose configurations and smoke-test their Prometheus targets separately from the component suite.
+
 ## Continuous integration
 
 GitHub Actions runs on pull requests, pushes to `develop`, and manual dispatches. The workflow grants the repository token read-only content access and cancels superseded runs for the same ref.

@@ -266,9 +266,10 @@ pnpm dev
 pnpm dev:gateway
 pnpm dev:payments
 pnpm monitoring:up
+pnpm monitoring:dev:up
 ```
 
-`dev` runs every application plus Stripe CLI in one terminal; `dev:payments` is the focused Gateway and Payment workflow. Both require Redis and stop the remaining child processes when any one exits. Obtain the CLI signing secret with `pnpm dev:stripe` before the first combined start. Use `pnpm dev:apps` to run every application without Stripe CLI.
+`dev` runs every application plus Stripe CLI in one terminal; `dev:payments` is the focused Gateway and Payment workflow. Both require Redis and stop the remaining child processes when any one exits. Obtain the CLI signing secret with `pnpm dev:stripe` before the first combined start. Use `pnpm dev:apps` to run every application without Stripe CLI. When Gateway runs on the host, `monitoring:dev:up` scrapes its default metrics port `9091`; `monitoring:up` is for the containerized application stack.
 
 Useful commands:
 

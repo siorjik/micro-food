@@ -13,6 +13,6 @@ doc_sync:
 
 Canonical documentation: [docs/services/kitchen-service.md](../../docs/services/kitchen-service.md).
 
-Shared logging and current metrics coverage: [docs/observability.md](../../docs/observability.md).
+Shared logging and current Gateway/Auth-only metrics coverage: [docs/observability.md](../../docs/observability.md).
 
 Start from the repository root with `pnpm dev:kitchen`.

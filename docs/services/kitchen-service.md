@@ -140,7 +140,7 @@ Its `Check` response is:
 }
 ```
 
-There is no Gateway proxy for the internal health check. The Gateway proxies only the authenticated ticket reads. Kitchen Service currently has no Prometheus listener; the first observability slice instruments API Gateway only. Kitchen also has no local test command or test files; repository builds compile it, while the Gateway component test suite replaces it with an in-memory boundary double. That suite covers both ticket routes, role enforcement, validation, metadata forwarding, and Gateway error mapping, but does not execute Kitchen persistence, RabbitMQ consumption, or BullMQ jobs. RabbitMQ and BullMQ are disabled under `NODE_ENV=test` to avoid touching developer queues.
+There is no Gateway proxy for the internal health check. The Gateway proxies only the authenticated ticket reads. Kitchen Service currently has no Prometheus listener; both monitoring modes scrape only Gateway and Auth application metrics. Kitchen also has no local test command or test files; repository builds compile it, while the Gateway component test suite replaces it with an in-memory boundary double. That suite covers both ticket routes, role enforcement, validation, metadata forwarding, and Gateway error mapping, but does not execute Kitchen persistence, RabbitMQ consumption, or BullMQ jobs. RabbitMQ and BullMQ are disabled under `NODE_ENV=test` to avoid touching developer queues.
 
 ## Source map
 

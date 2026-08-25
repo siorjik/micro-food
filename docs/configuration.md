@@ -82,7 +82,7 @@ JWT_AUDIENCE=micro-food-api
 ```dotenv
 AUTH_GRPC_URL=0.0.0.0:5051
 METRICS_ENABLED=true
-METRICS_PORT=9091
+METRICS_PORT=9092
 DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
 RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
 JWT_ACCESS_PRIVATE=<base64-private-key>
@@ -149,7 +149,7 @@ JWT_AUDIENCE=micro-food-api
 | -------------------------------- | -------------------------------------------- | -------- | -------------------------------------------------- |
 | `PORT`                           | Gateway                                      | No       | `8080`                                             |
 | `METRICS_ENABLED`                | Gateway and Auth                             | No       | `true`                                             |
-| `METRICS_PORT`                   | Gateway and Auth                             | No       | `9091`                                             |
+| `METRICS_PORT`                   | Gateway and Auth                             | No       | Gateway `9091`; Auth `9092`                        |
 | `AUTH_GRPC_URL`                  | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
 | `CATALOG_GRPC_URL`               | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
 | `ORDER_GRPC_URL`                 | Gateway client / Order listener              | No       | Context-specific port `5053`                       |
@@ -187,6 +187,8 @@ Issuer and audience must match across all applications. TTL variables, throttlin
 ## Hostnames
 
 Use `localhost` addresses when applications run directly on the development machine. Containerized applications use Compose network service names automatically through `compose.yaml` environment overrides.
+
+Gateway and Auth need distinct metrics ports when both run on the host. Their examples use `9091` and `9092`. Compose runs them in separate containers and explicitly overrides Auth back to container-local port `9091`.
 
 `COOKIE_DOMAIN` accepts a hostname only, such as `api.example.com` or `.example.com`. It must not contain a protocol, port, path, or whitespace. Leave it empty for localhost.
 

@@ -36,7 +36,7 @@ function metricsEnabled(): boolean {
 }
 
 function metricsPortFromEnvironment(): number {
-  const value = process.env.METRICS_PORT?.trim() ?? '9091'
+  const value = process.env.METRICS_PORT?.trim() ?? '9092'
   const port = Number(value)
   if (!Number.isSafeInteger(port) || port < 1 || port > 65_535) {
     throw new Error('METRICS_PORT must be an integer between 1 and 65535')
