@@ -38,6 +38,8 @@ Connection lifecycle logs identify safe endpoints where already documented and r
 
 Drizzle does not create the database. The Compose stack creates `micro_food`; for another setup, create the database first and update `DATABASE_URL`.
 
+The optional Prometheus/Grafana profile does not query PostgreSQL or any service-owned schema in its first implementation. Gateway metrics are collected from process memory and HTTP request completion, so adding observability creates no migration or cross-schema access.
+
 ## Applying migrations
 
 Run migrations for all owning services:

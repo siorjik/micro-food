@@ -30,7 +30,7 @@ pnpm test:component
 
 `pnpm test` recursively runs declared package-level Jest scripts. It currently fails because Gateway, Auth, and Catalog declare unit-test scripts but contain no matching tests. Order Service declares no test script.
 
-`pnpm test:component` runs the fast Gateway component test suite. It starts the real NestJS HTTP application, including the same shared middleware, routing, validation, JWT authentication, role guards, cookie handling, gRPC error mapping, throttling behavior, Swagger setup, and raw Stripe webhook handling used by the production bootstrap. Redis and all downstream gRPC services are deterministic in-memory test doubles, so this command does not require Docker, PostgreSQL, Redis, RabbitMQ, or Stripe.
+`pnpm test:component` runs the fast Gateway component test suite. It starts the real NestJS HTTP application, including HTTP metrics collection, request logging, routing, validation, JWT authentication, role guards, cookie handling, gRPC error mapping, throttling behavior, Swagger setup, and raw Stripe webhook handling used by the production bootstrap. The dedicated metrics listener belongs to `main.ts` and is not opened by component tests. Redis and all downstream gRPC services are deterministic in-memory test doubles, so this command does not require Docker, PostgreSQL, Redis, RabbitMQ, Prometheus, Grafana, or Stripe.
 
 ## Continuous integration
 

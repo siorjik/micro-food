@@ -41,6 +41,7 @@ The Gateway does not own business data or a PostgreSQL schema. Domain rules and 
 - Convert known gRPC failures into appropriate HTTP exceptions.
 - Apply Redis-backed rate limits across Gateway instances.
 - Produce request completion logs and Swagger documentation.
+- Expose bounded-label Prometheus HTTP and Node.js process metrics on a dedicated internal listener.
 
 HTTP completion logs show the method, path, status, duration, client IP, and request ID. Their leading status marker is `🟢` for 2xx responses, `🟡` for 3xx, `🟠` for 4xx, and `🔴` for 5xx; 4xx and 5xx responses also retain Nest warning and error severity respectively. Aborted responses produce a separate completion event.
 
@@ -236,6 +237,8 @@ Create `apps/api-gateway/.env` for local development.
 | Variable                     | Required | Default           | Description                                             |
 | ---------------------------- | -------- | ----------------- | ------------------------------------------------------- |
 | `PORT`                       | No       | `8080`            | Public HTTP port                                        |
+| `METRICS_ENABLED`            | No       | `true`            | Start the internal Prometheus metrics listener          |
+| `METRICS_PORT`               | No       | `9091`            | Internal Prometheus metrics port                        |
 | `AUTH_GRPC_URL`              | No       | `localhost:5051`  | Auth Service gRPC address                               |
 | `CATALOG_GRPC_URL`           | No       | `localhost:5052`  | Catalog Service gRPC address                            |
 | `ORDER_GRPC_URL`             | No       | `localhost:5053`  | Order Service gRPC address                              |
@@ -262,6 +265,7 @@ pnpm infra:up
 pnpm dev
 pnpm dev:gateway
 pnpm dev:payments
+pnpm monitoring:up
 ```
 
 `dev` runs every application plus Stripe CLI in one terminal; `dev:payments` is the focused Gateway and Payment workflow. Both require Redis and stop the remaining child processes when any one exits. Obtain the CLI signing secret with `pnpm dev:stripe` before the first combined start. Use `pnpm dev:apps` to run every application without Stripe CLI.
@@ -274,7 +278,7 @@ pnpm --filter @food/api-gateway test
 pnpm test:component
 ```
 
-The Gateway accepts a valid UUID in `x-request-id` or generates one, returns the normalized value in the response, and forwards it to every downstream gRPC call. Completed or aborted request logs include the same identifier. Responses below 400 use the normal log level, 4xx responses use warning, and 5xx responses use error. See [Logging and request correlation](../observability.md) for formats and redaction.
+The Gateway accepts a valid UUID in `x-request-id` or generates one, returns the normalized value in the response, and forwards it to every downstream gRPC call. Completed or aborted request logs include the same identifier. Responses below 400 use the normal log level, 4xx responses use warning, and 5xx responses use error. The dedicated metrics listener is not mounted under the public `/api` prefix or published by Compose; Prometheus reaches it through the internal network. HTTP metrics use normalized route templates and never use request or domain identifiers as labels. See [Logging, metrics, and request correlation](../observability.md) for formats, metrics, and redaction.
 
 ## Testing
 
@@ -289,6 +293,7 @@ apps/api-gateway/
 ├── src/
 │   ├── app.factory.ts             # Shared production/test HTTP configuration and application factory
 │   ├── app.module.ts              # Root dependency composition
+│   ├── gateway-metrics.ts         # Bounded HTTP metrics and shared Gateway registry
 │   ├── http-request-logger.ts     # Request completion logging
 │   ├── auth/                      # Auth routes, JWT, roles, cookies, and Auth gRPC client
 │   ├── catalog/                   # Catalog routes and Catalog gRPC client

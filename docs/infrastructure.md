@@ -16,6 +16,7 @@ doc_sync:
     - apps/payment-service/src/**
     - apps/kitchen-service/src/**
     - apps/kitchen-service/package.json
+    - infrastructure/monitoring/**
   instructions:
     - Recheck images, ports, credentials, health checks, volumes, network, Redis usage, and RabbitMQ implementation status.
     - Update last_updated when this document changes materially.
@@ -23,7 +24,7 @@ doc_sync:
 
 # Infrastructure
 
-The root Compose stack runs PostgreSQL, Redis, RabbitMQ, all six applications, five one-shot migration jobs, and an optional catalog seed job on the shared `micro_food` network. Only the Gateway and infrastructure development ports are published to `127.0.0.1`; application gRPC listeners remain internal.
+The root Compose stack runs PostgreSQL, Redis, RabbitMQ, all six applications, five one-shot migration jobs, and an optional catalog seed job on the shared `micro_food` network. An optional `monitoring` profile adds Prometheus and Grafana. Only the Gateway and infrastructure development ports are published to `127.0.0.1`; application gRPC and Gateway metrics listeners remain internal.
 
 ## Commands
 
@@ -40,9 +41,13 @@ pnpm infra:up
 pnpm infra:rabbitmq:up
 pnpm infra:logs
 pnpm infra:down
+
+pnpm monitoring:up
+pnpm monitoring:logs
+pnpm monitoring:down
 ```
 
-`compose:up` builds with one operation at a time, runs migrations before database-owning applications, starts the full stack, and waits for Gateway health. `compose:studio` starts the five Studio profile services and their PostgreSQL and migration dependencies; `compose:studio:stop` stops only those UIs. `infra:up` starts only PostgreSQL, Redis, and RabbitMQ for host-based development. Both down commands retain named volumes. Run `docker compose down --volumes` only when intentionally deleting all local data.
+`compose:up` builds with one operation at a time, runs migrations before database-owning applications, starts the full application stack, and waits for Gateway health. `compose:studio` starts the five Studio profile services and their PostgreSQL and migration dependencies; `compose:studio:stop` stops only those UIs. `infra:up` starts only PostgreSQL, Redis, and RabbitMQ for host-based development. `monitoring:up` starts the Gateway dependency path plus the profiled Prometheus and Grafana services; `monitoring:down` stops and removes only those two monitoring containers. Application containers and all named volumes remain. Run `docker compose down --volumes` only when intentionally deleting all local data.
 
 ## Connections
 
@@ -53,6 +58,8 @@ pnpm infra:down
 | RabbitMQ   | `amqp://micro_food:micro_food@localhost:5672`                  | `amqp://micro_food:micro_food@rabbitmq:5672`                  |
 
 RabbitMQ management UI defaults to [http://localhost:15672](http://localhost:15672), using the default local username and password `micro_food`.
+
+The optional Prometheus UI defaults to [http://localhost:9090](http://localhost:9090). Grafana defaults to [http://localhost:3000](http://localhost:3000) and uses the root `.env` administrator credentials. Both ports bind to `127.0.0.1`.
 
 All published ports bind to `127.0.0.1`. PostgreSQL, Redis, and RabbitMQ each use a persistent named volume and a health check. Redis enables append-only persistence and the `noeviction` memory policy because it stores BullMQ jobs as well as Gateway throttling keys.
 
@@ -90,11 +97,13 @@ Drizzle Studio services are opt-in through the `studio` profile and bind only to
 
 Feature-specific Redis behavior belongs outside `@food/redis`. The package provides generic connection infrastructure, Gateway owns throttling, and Kitchen owns its BullMQ queues and worker configuration.
 
-Applications write through the shared `@food/observability` logger to stdout and stderr. Production output is structured JSON; local host output remains readable. Order, Payment, RabbitMQ delivery, and Kitchen lifecycle records include stable event names and parsed identifiers, statuses, retry counts, timing, or safe error summaries where applicable. This repository does not add a log collector or persistent application log files. See [Logging and request correlation](observability.md) for field conventions, correlation, and redaction behavior.
+Applications write through the shared `@food/observability` logger to stdout and stderr. Production output is structured JSON; local host output remains readable. Order, Payment, RabbitMQ delivery, and Kitchen lifecycle records include stable event names and parsed identifiers, statuses, retry counts, timing, or safe error summaries where applicable. The same package supplies a reusable Prometheus registry and internal scrape server. Gateway currently exposes default Node.js process metrics and bounded-label HTTP metrics on internal port `9091`; that port is not published to the host. The optional Prometheus service scrapes the Gateway every five seconds and retains seven days in a named volume. Grafana provisions the Prometheus data source, a Micro Food HTTP dashboard, and an adapted pinned Grafana Labs Node.js runtime dashboard from `infrastructure/monitoring`. This repository still does not add a log collector or persistent application log files. See [Logging, metrics, and request correlation](observability.md) for conventions and redaction behavior.
 
 ## Operational notes
 
 - Database services verify connectivity during application startup and fail fast.
+- Prometheus and Grafana are opt-in Compose services under the `monitoring` profile and persist data in separate named volumes.
+- Prometheus waits for the public Gateway health check before starting. Grafana waits for Prometheus readiness and loads its data source and dashboards from read-only provisioning mounts.
 - Redis is required for Gateway startup; throttling has no in-memory fallback.
 - RabbitMQ is required for Order, Payment, and Kitchen startup, but no public health endpoint reports it.
 - Redis is required for Kitchen simulation startup. BullMQ uses separate fail-fast producer and persistent worker connections rather than Gateway's generic Redis client.

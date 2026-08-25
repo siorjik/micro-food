@@ -29,7 +29,7 @@ Micro Food is a NestJS backend organized as a pnpm monorepo. External clients us
 | `@food/kitchen-service` | gRPC service     | Kitchen tickets and preparation state                                          | PostgreSQL `kitchen` schema |
 | `@food/contracts`       | Shared library   | Protobuf definitions, generated NestJS types, token/role types                 | None                        |
 | `@food/messaging`       | Shared library   | Generic RabbitMQ connection, publishing, consumption/retry, and event shapes   | None                        |
-| `@food/observability`   | Shared library   | Logging, redaction, and synchronous request correlation                        | None                        |
+| `@food/observability`   | Shared library   | Logging, redaction, request correlation, and Prometheus primitives             | None                        |
 | `@food/redis`           | Shared library   | NestJS Redis connection infrastructure                                         | None                        |
 
 ## Communication map
@@ -55,6 +55,10 @@ API Gateway -----> Auth Service
 
 API Gateway -----> Redis (rate limits)
 
+Prometheus -----> API Gateway internal metrics listener
+     |
+     +---------> Grafana dashboards
+
 API Gateway -----> Kitchen Service -----> kitchen schema
        |
        +-----------> BullMQ / Redis (simulated preparation delays)
@@ -71,6 +75,8 @@ orders outbox -----> RabbitMQ -----> Kitchen Service
 All services currently share one PostgreSQL database server and database, but schema ownership is exclusive. Services must not query another service's schema directly. Order Service obtains catalog data through gRPC and stores checkout snapshots rather than joining Catalog tables.
 
 Gateway assigns or validates `x-request-id`, returns it to the client, and propagates it through synchronous gRPC metadata. Each service restores the request context so its logs include the same identifier; Order forwards it to Catalog and Payment. Asynchronous workflows use their persisted domain and event identifiers rather than treating an HTTP request ID as durable tracing state. Order, Payment, shared RabbitMQ delivery, and Kitchen lifecycle logs expose namespaced event names plus identifiers and statuses as structured fields while preserving readable messages.
+
+The optional Compose monitoring profile runs Prometheus and Grafana without changing a domain ownership boundary. Prometheus currently scrapes only itself and Gateway's internal metrics listener. Gateway records bounded HTTP labels and default Node.js process metrics; Grafana reads those time series through its provisioned Prometheus data source. Metrics are operational observations and do not become gRPC, RabbitMQ, or database contracts.
 
 Payment Service owns the Stripe SDK, API secret key, webhook signing secret, and durable mapping between orders and Stripe PaymentIntents. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature and transactionally records managed lifecycle events before Gateway acknowledges the delivery.
 

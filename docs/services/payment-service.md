@@ -131,7 +131,7 @@ The service listens on `0.0.0.0:5054` by default. Its current gRPC `Check` respo
 }
 ```
 
-Payment Service currently has no local test command or test files. Repository policy does not permit creating `*.spec.ts` files by default; add them only when the user explicitly requests spec-based tests.
+Payment Service currently has no Prometheus listener; the first observability slice instruments API Gateway only. Payment also has no local test command or test files. Repository policy does not permit creating `*.spec.ts` files by default; add them only when the user explicitly requests spec-based tests.
 
 The Gateway component test suite replaces the Payment gRPC boundary and requires no infrastructure. It covers raw webhook bytes and signatures, missing-input rejection, throttling bypass, and every implemented Payment gRPC failure mapping. It does not execute Stripe verification or Payment Service persistence and outbox behavior.
 

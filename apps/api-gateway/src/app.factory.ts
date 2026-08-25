@@ -5,6 +5,7 @@ import { createServiceLogger } from '@food/observability'
 import cookieParser from 'cookie-parser'
 import { AppModule } from './app.module'
 import { REFRESH_TOKEN_COOKIE } from './auth/auth.constants'
+import { gatewayHttpMetrics } from './gateway-metrics'
 import { httpRequestLogger } from './http-request-logger'
 
 export async function createApiGateway(): Promise<INestApplication> {
@@ -19,6 +20,7 @@ export async function createApiGateway(): Promise<INestApplication> {
 }
 
 export function configureApiGateway(app: INestApplication): void {
+  app.use(gatewayHttpMetrics)
   app.use(httpRequestLogger)
   app.use(cookieParser())
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })

@@ -11,6 +11,7 @@ doc_sync:
     - apps/*/package.json
     - packages/*/package.json
     - compose.yaml
+    - infrastructure/**
     - .github/workflows/**
   instructions:
     - Recheck repository workflow, documentation synchronization, architecture boundaries, commands, and safety rules.

@@ -13,6 +13,6 @@ doc_sync:
 
 Canonical documentation: [docs/services/api-gateway.md](../../docs/services/api-gateway.md).
 
-Shared logging documentation: [docs/observability.md](../../docs/observability.md).
+Shared logging and metrics documentation: [docs/observability.md](../../docs/observability.md).
 
 Start from the repository root with `pnpm dev:gateway`.

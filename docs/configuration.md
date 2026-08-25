@@ -30,6 +30,8 @@ Every application accepts optional `LOG_FORMAT` and `LOG_LEVEL` settings. `LOG_F
 | `COMPOSE_NETWORK_NAME`     | No       | `micro_food`                     | Shared Compose network name                   |
 | `NODE_IMAGE`               | No       | `node:24-bookworm-slim`          | Application build and runtime base image      |
 | `GATEWAY_PORT`             | No       | `8080`                           | Gateway port published on `127.0.0.1`         |
+| `PROMETHEUS_PORT`          | No       | `9090`                           | Prometheus UI published on `127.0.0.1`        |
+| `GRAFANA_PORT`             | No       | `3000`                           | Grafana UI published on `127.0.0.1`           |
 | `AUTH_STUDIO_PORT`         | No       | `4983`                           | Auth Drizzle Studio host port                 |
 | `CATALOG_STUDIO_PORT`      | No       | `4984`                           | Catalog Drizzle Studio host port              |
 | `ORDER_STUDIO_PORT`        | No       | `4985`                           | Order Drizzle Studio host port                |
@@ -47,13 +49,19 @@ Every application accepts optional `LOG_FORMAT` and `LOG_LEVEL` settings. `LOG_F
 | `RABBITMQ_DEFAULT_PASS`    | No       | `micro_food`                     | Local RabbitMQ password                       |
 | `RABBITMQ_PORT`            | No       | `5672`                           | AMQP host port                                |
 | `RABBITMQ_MANAGEMENT_PORT` | No       | `15672`                          | Management UI host port                       |
+| `PROMETHEUS_IMAGE`         | No       | `prom/prometheus:v3.13.0`        | Prometheus image for observability            |
+| `GRAFANA_IMAGE`            | No       | `grafana/grafana:13.2.0`         | Grafana image for observability               |
+| `GRAFANA_ADMIN_USER`       | No       | `admin`                          | Local Grafana administrator name              |
+| `GRAFANA_ADMIN_PASSWORD`   | No       | `admin`                          | Local Grafana administrator password          |
 
-Root values are Compose interpolation inputs, not automatically injected into host-run applications. Do not place JWT or Stripe secrets in the tracked `.env.example`; those remain in the owning service-local ignored files.
+Root values are Compose interpolation inputs, not automatically injected into host-run applications. Prometheus and Grafana bind only to `127.0.0.1`. The default Grafana credentials are for local development; replace the password before making Grafana reachable beyond the local machine. Do not place JWT or Stripe secrets in the tracked `.env.example`; those remain in the owning service-local ignored files.
 
 ## API Gateway
 
 ```dotenv
 PORT=8080
+METRICS_ENABLED=true
+METRICS_PORT=9091
 AUTH_GRPC_URL=localhost:5051
 CATALOG_GRPC_URL=localhost:5052
 ORDER_GRPC_URL=localhost:5053
@@ -138,6 +146,8 @@ JWT_AUDIENCE=micro-food-api
 | Variable                         | Service scope                                | Required | Default                                            |
 | -------------------------------- | -------------------------------------------- | -------- | -------------------------------------------------- |
 | `PORT`                           | Gateway                                      | No       | `8080`                                             |
+| `METRICS_ENABLED`                | Gateway                                      | No       | `true`                                             |
+| `METRICS_PORT`                   | Gateway                                      | No       | `9091`                                             |
 | `AUTH_GRPC_URL`                  | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
 | `CATALOG_GRPC_URL`               | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
 | `ORDER_GRPC_URL`                 | Gateway client / Order listener              | No       | Context-specific port `5053`                       |

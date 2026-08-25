@@ -1,5 +1,5 @@
 ---
-title: Logging and Request Correlation
+title: Logging, Metrics, and Request Correlation
 last_updated: 2026-08-25
 doc_sync:
   triggers:
@@ -11,14 +11,33 @@ doc_sync:
     - apps/order-service/src/order/*client.service.ts
     - packages/messaging/src/**
     - packages/redis/src/**
+    - compose.yaml
+    - infrastructure/monitoring/**
   instructions:
     - Recheck formats, levels, request-ID generation and propagation, error handling, and redaction rules.
     - Update last_updated when this document changes materially.
 ---
 
-# Logging and request correlation
+# Logging, metrics, and request correlation
 
-`@food/observability` provides the shared application logger and synchronous request context for all six services. Domain lifecycle logs retain their readable `message` and also expose stable event names and safe fields. Host development uses readable NestJS output by default; production emits one JSON object per log entry to stdout or stderr.
+`@food/observability` provides the shared application logger, synchronous request context, and Prometheus registry/server infrastructure. Domain lifecycle logs retain their readable `message` and also expose stable event names and safe fields. Host development uses readable NestJS output by default; production emits one JSON object per log entry to stdout or stderr.
+
+## Metrics
+
+API Gateway is the first instrumented application. It exposes Prometheus metrics through a dedicated HTTP listener on port `9091` by default. Compose does not publish this port; Prometheus reaches `api-gateway:9091/metrics` through the internal network. `METRICS_ENABLED` accepts `true` or `false` and defaults to `true`; `METRICS_PORT` accepts an integer from 1 through 65535 and defaults to `9091`. Invalid values fail startup.
+
+The registry includes the standard `prom-client` Node.js and process metrics plus:
+
+| Metric                               | Type      | Labels                                 |
+| ------------------------------------ | --------- | -------------------------------------- |
+| `food_http_requests_total`           | Counter   | `method`, `route`, `status_code`       |
+| `food_http_request_duration_seconds` | Histogram | `method`, `route`, `status_code`, `le` |
+| `food_http_requests_in_flight`       | Gauge     | None                                   |
+| `food_http_requests_aborted_total`   | Counter   | `method`, `route`                      |
+
+Routes are recorded as Nest/Express templates such as `/api/v1/orders/:id`. Unmatched paths use the fixed `unmatched` value. Request IDs, raw paths, IP addresses, customer IDs, order IDs, tokens, and PaymentIntent IDs are never metric labels.
+
+Run `pnpm monitoring:up` to start the profiled Prometheus and Grafana services. Prometheus scrapes itself and Gateway every five seconds and keeps seven days of local data. Grafana provisions the Prometheus data source and two dashboards in the **Micro Food** folder: **API Gateway HTTP** and **API Gateway Node.js Runtime**. The runtime dashboard is a repository-pinned adaptation of Grafana Labs dashboard 14058 revision 1; it does not download mutable dashboard content during startup.
 
 ## Configuration
 

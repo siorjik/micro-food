@@ -63,6 +63,14 @@ pnpm dev:stripe
 
 Compose applications emit structured JSON logs. Host-run applications use readable logs by default. Set `LOG_FORMAT` or `LOG_LEVEL` in a service-local `.env` to override those defaults; see [Logging and request correlation](observability.md).
 
+Start the optional Prometheus and Grafana profile after the application configuration is ready:
+
+```bash
+pnpm monitoring:up
+```
+
+This command starts the complete dependency path required by the Gateway, exposes Prometheus at [http://localhost:9090](http://localhost:9090), and exposes Grafana at [http://localhost:3000](http://localhost:3000). Sign in with the root `.env` Grafana credentials; the Prometheus data source and API Gateway dashboards are provisioned automatically. Run `pnpm monitoring:down` to stop and remove only the Prometheus and Grafana containers while retaining their named-volume data and the application containers.
+
 Start Drizzle Studio for every database-owning service:
 
 ```bash
@@ -169,6 +177,9 @@ Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/do
 | `pnpm compose:down`        | Stop the complete stack without deleting volumes                        |
 | `pnpm compose:studio`      | Start and wait for all five containerized Drizzle Studio instances      |
 | `pnpm compose:studio:stop` | Stop the five Drizzle Studio containers                                 |
+| `pnpm monitoring:up`       | Start the Gateway dependency path, Prometheus, and Grafana              |
+| `pnpm monitoring:logs`     | Follow Prometheus, Grafana, and Gateway logs                            |
+| `pnpm monitoring:down`     | Remove Prometheus and Grafana containers while retaining their volumes  |
 | `pnpm dev`                 | Run all applications and local Stripe webhook forwarding                |
 | `pnpm dev:apps`            | Run all applications without Stripe webhook forwarding                  |
 | `pnpm dev:payments`        | Run Gateway, Payment Service, and local Stripe webhook forwarding       |

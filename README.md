@@ -65,7 +65,7 @@ pnpm compose:up
 pnpm compose:seed
 ```
 
-Compose starts PostgreSQL, Redis, RabbitMQ, the six applications, and one-shot migration containers. The seed command adds the idempotent starter catalog. Verify the Gateway at [http://localhost:8080/api/v1/auth/check](http://localhost:8080/api/v1/auth/check); Swagger UI is at [http://localhost:8080/docs](http://localhost:8080/docs).
+Compose starts PostgreSQL, Redis, RabbitMQ, the six applications, and one-shot migration containers. The seed command adds the idempotent starter catalog. Verify the Gateway at [http://localhost:8080/api/v1/auth/check](http://localhost:8080/api/v1/auth/check); Swagger UI is at [http://localhost:8080/docs](http://localhost:8080/docs). Start the optional Prometheus and Grafana profile with `pnpm monitoring:up`, then open Grafana at [http://localhost:3000](http://localhost:3000).
 
 Start containerized Drizzle Studio instances for all five owned database schemas with `pnpm compose:studio`. Open Auth, Catalog, Order, Payment, or Kitchen through the links in [Database and migrations](docs/database-and-migrations.md). Stop the Studio containers with `pnpm compose:studio:stop`.
 
@@ -138,7 +138,7 @@ The [documentation index](docs/README.md) is the canonical guide.
 - [Database and migrations](docs/database-and-migrations.md)
 - [Testing](docs/testing.md)
 - [gRPC contracts](docs/contracts.md)
-- [Logging and request correlation](docs/observability.md)
+- [Logging, metrics, and request correlation](docs/observability.md)
 - [API Gateway](docs/services/api-gateway.md)
 - [Auth Service](docs/services/auth-service.md)
 - [Catalog Service](docs/services/catalog-service.md)
@@ -148,25 +148,27 @@ The [documentation index](docs/README.md) is the canonical guide.
 
 ## Common commands
 
-| Command               | Purpose                                  |
-| --------------------- | ---------------------------------------- |
-| `pnpm compose:up`     | Build and start the complete stack       |
-| `pnpm compose:seed`   | Seed the containerized starter catalog   |
-| `pnpm compose:logs`   | Follow complete-stack container logs     |
-| `pnpm compose:down`   | Stop the complete stack                  |
-| `pnpm compose:studio` | Start all five Drizzle Studio UIs        |
-| `pnpm dev`            | Start all applications and Stripe CLI    |
-| `pnpm dev:apps`       | Start applications without Stripe CLI    |
-| `pnpm dev:payments`   | Start Gateway, Payment, and Stripe CLI   |
-| `pnpm dev:kitchen`    | Start Kitchen Service                    |
-| `pnpm build`          | Build every workspace                    |
-| `pnpm test`           | Run declared workspace unit tests        |
-| `pnpm test:component` | Run Gateway component tests              |
-| `pnpm docs:check`     | Validate docs and change-trigger reviews |
-| `pnpm lint`           | Run workspace linters                    |
-| `pnpm lint:fix`       | Apply workspace lint fixes               |
-| `pnpm format:check`   | Check repository formatting              |
-| `pnpm infra:up`       | Start only PostgreSQL, Redis, RabbitMQ   |
-| `pnpm infra:down`     | Stop local infrastructure                |
+| Command                | Purpose                                  |
+| ---------------------- | ---------------------------------------- |
+| `pnpm compose:up`      | Build and start the complete stack       |
+| `pnpm compose:seed`    | Seed the containerized starter catalog   |
+| `pnpm compose:logs`    | Follow complete-stack container logs     |
+| `pnpm compose:down`    | Stop the complete stack                  |
+| `pnpm compose:studio`  | Start all five Drizzle Studio UIs        |
+| `pnpm monitoring:up`   | Start Prometheus and Grafana             |
+| `pnpm monitoring:down` | Remove Prometheus and Grafana containers |
+| `pnpm dev`             | Start all applications and Stripe CLI    |
+| `pnpm dev:apps`        | Start applications without Stripe CLI    |
+| `pnpm dev:payments`    | Start Gateway, Payment, and Stripe CLI   |
+| `pnpm dev:kitchen`     | Start Kitchen Service                    |
+| `pnpm build`           | Build every workspace                    |
+| `pnpm test`            | Run declared workspace unit tests        |
+| `pnpm test:component`  | Run Gateway component tests              |
+| `pnpm docs:check`      | Validate docs and change-trigger reviews |
+| `pnpm lint`            | Run workspace linters                    |
+| `pnpm lint:fix`        | Apply workspace lint fixes               |
+| `pnpm format:check`    | Check repository formatting              |
+| `pnpm infra:up`        | Start only PostgreSQL, Redis, RabbitMQ   |
+| `pnpm infra:down`      | Stop local infrastructure                |
 
 New runnable services belong under `apps/`; shared contracts and runtime libraries belong under `packages/`.
