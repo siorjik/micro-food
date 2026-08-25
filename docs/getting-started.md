@@ -1,6 +1,6 @@
 ---
 title: Getting Started
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - package.json
@@ -175,7 +175,7 @@ Swagger UI is available at [http://localhost:8080/docs](http://localhost:8080/do
 | `pnpm dev:kitchen`         | Run Kitchen Service                                                     |
 | `pnpm build`               | Build every workspace                                                   |
 | `pnpm test`                | Run declared workspace unit tests; currently fails where no tests exist |
-| `pnpm test:e2e`            | Run fast Gateway E2E tests with mocked infrastructure                   |
+| `pnpm test:component`      | Run Gateway component tests with in-memory external boundaries          |
 | `pnpm docs:check`          | Validate documentation and enforce triggered reviews                    |
 | `pnpm lint`                | Run workspace linters without changing files                            |
 | `pnpm lint:fix`            | Apply automatic workspace lint fixes                                    |

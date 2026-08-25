@@ -1,6 +1,6 @@
 ---
 title: Kitchen Service Documentation Pointer
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - docs/services/kitchen-service.md

@@ -13,6 +13,12 @@ export async function createApiGateway(): Promise<INestApplication> {
     rawBody: true
   })
 
+  configureApiGateway(app)
+
+  return app
+}
+
+export function configureApiGateway(app: INestApplication): void {
   app.use(httpRequestLogger)
   app.use(cookieParser())
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' })
@@ -36,6 +42,4 @@ export async function createApiGateway(): Promise<INestApplication> {
   const swaggerDocument = SwaggerModule.createDocument(app, swaggerConfig)
 
   SwaggerModule.setup('docs', app, swaggerDocument)
-
-  return app
 }

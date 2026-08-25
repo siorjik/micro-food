@@ -2,7 +2,7 @@
 title: API Gateway
 service: '@food/api-gateway'
 status: implemented
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - apps/api-gateway/src/**
@@ -271,14 +271,14 @@ Useful commands:
 ```bash
 pnpm --filter @food/api-gateway build
 pnpm --filter @food/api-gateway test
-pnpm test:e2e
+pnpm test:component
 ```
 
 The Gateway accepts a valid UUID in `x-request-id` or generates one, returns the normalized value in the response, and forwards it to every downstream gRPC call. Completed or aborted request logs include the same identifier. Responses below 400 use the normal log level, 4xx responses use warning, and 5xx responses use error. See [Logging and request correlation](../observability.md) for formats and redaction.
 
 ## Testing
 
-The fast mocked E2E suite uses separate Auth, Catalog, Order, and Payment files and runs in its own CI job. The tests exercise the real NestJS HTTP layer with mocked Redis and downstream gRPC boundaries and require no Docker or external services.
+The fast component test suite uses separate Auth, Catalog, Order, Payment, and Kitchen files and runs in its own CI job. The tests exercise the real NestJS HTTP layer and shared production bootstrap configuration with in-memory Redis and downstream gRPC boundaries. They require no Docker or external services. Coverage includes every public route, JWT rejection paths, role and DTO enforcement, cookie behavior, request metadata forwarding, blocked-request handling, raw webhook forwarding, and every implemented gRPC-to-HTTP error mapping.
 
 The package also declares a Jest unit-test command, but there are currently no matching unit tests under `apps/api-gateway/src`.
 
@@ -287,7 +287,7 @@ The package also declares a Jest unit-test command, but there are currently no m
 ```text
 apps/api-gateway/
 ├── src/
-│   ├── app.factory.ts             # HTTP application, validation, versioning, and Swagger
+│   ├── app.factory.ts             # Shared production/test HTTP configuration and application factory
 │   ├── app.module.ts              # Root dependency composition
 │   ├── http-request-logger.ts     # Request completion logging
 │   ├── auth/                      # Auth routes, JWT, roles, cookies, and Auth gRPC client
@@ -296,7 +296,7 @@ apps/api-gateway/
 │   ├── order/                     # Order routes and Order gRPC client
 │   ├── payment/                   # Stripe webhook ingress and Payment gRPC client
 │   └── throttling/                # Global Redis-backed throttling
-├── test/                          # Entity-separated mocked Gateway E2E suites and shared helpers
+├── test/                          # Entity-separated Gateway component suites and boundary doubles
 └── package.json
 ```
 

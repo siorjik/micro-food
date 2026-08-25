@@ -2,7 +2,7 @@
 title: Order Service
 service: '@food/order-service'
 status: implemented
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - apps/order-service/src/**
@@ -171,7 +171,7 @@ pnpm dev:order
 pnpm --filter @food/order-service build
 ```
 
-Order Service currently has no package-level test command or local automated tests. The Gateway mocked E2E suite covers only the Gateway Order controller and its mocked gRPC boundary; it does not execute Order Service or outbox tests.
+Order Service currently has no package-level test command or local automated tests. The Gateway component test suite covers only the Gateway Order controller, validation, authentication, metadata forwarding, and error mapping against an in-memory gRPC boundary; it does not execute Order Service or outbox behavior.
 
 ## Source map
 

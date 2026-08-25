@@ -1,10 +1,11 @@
 import type { INestApplication } from '@nestjs/common'
+import { status } from '@grpc/grpc-js'
 import { UserRole } from '@food/contracts/roles'
 import { randomUUID } from 'node:crypto'
-import { of } from 'rxjs'
+import { of, throwError } from 'rxjs'
 import request from 'supertest'
 import type { App } from 'supertest/types'
-import { authorizationFor, createMockedGateway, readAuthorization } from './gateway-mocked-test.helpers'
+import { authorizationFor, createGatewayComponent, readAuthorization } from './gateway-component-test.helpers'
 
 const jestApi = (import.meta as ImportMeta & { jest: typeof jest }).jest
 const now = '2026-08-24T12:00:00.000Z'
@@ -37,12 +38,12 @@ const catalogService = {
   getMenuItemById: mockedResponse(menuItem)
 }
 
-describe('Gateway Catalog API with mocked infrastructure', () => {
+describe('Gateway Catalog component', () => {
   let app: INestApplication
   let httpServer: App
 
   beforeAll(async () => {
-    const gateway = await createMockedGateway({ catalog: catalogService })
+    const gateway = await createGatewayComponent({ catalog: catalogService })
     app = gateway.app
     httpServer = gateway.httpServer
   })
@@ -67,6 +68,12 @@ describe('Gateway Catalog API with mocked infrastructure', () => {
       .set('Authorization', authorizationFor(UserRole.Customer))
       .send({ name: 'Desserts' })
       .expect(403)
+
+    await request(httpServer)
+      .post('/api/v1/catalog/categories')
+      .set('Authorization', adminAuthorization)
+      .send({ name: 'Desserts', unexpected: true })
+      .expect(400)
     expect(catalogService.createCategory).toHaveBeenCalledTimes(1)
   })
 
@@ -131,6 +138,25 @@ describe('Gateway Catalog API with mocked infrastructure', () => {
     expect(input).toEqual({ id: menuItemId })
     expect(readAuthorization(metadata)).toBe(authorization)
     await request(httpServer).get(`/api/v1/catalog/menu-items/${menuItemId}`).expect(401)
+  })
+
+  it('maps Catalog gRPC failures to stable HTTP responses', async () => {
+    const authorization = authorizationFor(UserRole.Customer)
+    const mappings = [
+      [status.INVALID_ARGUMENT, 400],
+      [status.UNAUTHENTICATED, 401],
+      [status.PERMISSION_DENIED, 403],
+      [status.NOT_FOUND, 404],
+      [status.UNAVAILABLE, 503],
+      [status.UNKNOWN, 500]
+    ] as const
+
+    for (const [grpcStatus, httpStatus] of mappings) {
+      catalogService.getMenu.mockImplementationOnce(() =>
+        throwError(() => ({ code: grpcStatus, details: 'Controlled downstream failure' }))
+      )
+      await request(httpServer).get('/api/v1/catalog/menu').set('Authorization', authorization).expect(httpStatus)
+    }
   })
 })
 

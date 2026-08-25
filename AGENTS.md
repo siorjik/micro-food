@@ -1,6 +1,6 @@
 ---
 title: Micro Food Agent Instructions
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - AGENTS.md
@@ -209,8 +209,7 @@ Common checks:
 ```bash
 pnpm build
 pnpm test
-pnpm test:e2e
-pnpm test:integration
+pnpm test:component
 pnpm docs:check
 pnpm format:check
 ```
@@ -224,14 +223,16 @@ Current caveats may change and must be rechecked rather than assumed:
 
 Do not create new `*.spec.ts` files by default. Only create spec-based tests when the user explicitly requests them. When verification coverage is requested, prefer updating an existing appropriate test file before introducing a new test file.
 
-`pnpm test:e2e` uses mocked infrastructure and must remain runnable without external services. The `pnpm test:integration` runner writes to PostgreSQL and Redis and connects to RabbitMQ. Preserve its safety checks:
+`pnpm test:component` runs the API Gateway through its real HTTP pipeline with in-memory Redis and downstream gRPC boundaries. It must remain runnable without external services.
 
-CI jobs use separate clean checkouts. A test job must build every workspace package whose generated `dist` exports it imports; the Gateway E2E job currently builds Contracts, Observability, and Redis before Jest.
+No real-infrastructure integration or system E2E command currently exists. Any future runner that writes to PostgreSQL or Redis or connects to RabbitMQ must preserve these safety checks:
 
 - The PostgreSQL database name must contain `test` or `e2e`.
 - Redis must use a dedicated non-zero database.
 - RabbitMQ must use a dedicated vhost whose name contains `test` or `e2e`.
 - Do not point E2E variables at development, staging, or production data.
+
+CI jobs use separate clean checkouts. A test job must build every workspace package whose generated `dist` exports it imports; the Gateway component test job currently builds Contracts, Observability, and Redis before Jest.
 
 When behavior changes, add or update tests at the lowest useful level. A successful build alone is not evidence that runtime behavior is correct.
 

@@ -2,7 +2,7 @@
 title: Payment Service
 service: '@food/payment-service'
 status: implemented
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - apps/api-gateway/src/app.factory.ts
@@ -133,7 +133,7 @@ The service listens on `0.0.0.0:5054` by default. Its current gRPC `Check` respo
 
 Payment Service currently has no local test command or test files. Repository policy does not permit creating `*.spec.ts` files by default; add them only when the user explicitly requests spec-based tests.
 
-The mocked Gateway E2E suite replaces the Payment gRPC boundary and requires no infrastructure. It covers payment route forwarding, status response mapping, raw webhook bytes, and gRPC failure mapping.
+The Gateway component test suite replaces the Payment gRPC boundary and requires no infrastructure. It covers raw webhook bytes and signatures, missing-input rejection, throttling bypass, and every implemented Payment gRPC failure mapping. It does not execute Stripe verification or Payment Service persistence and outbox behavior.
 
 For manual local delivery with Stripe CLI, start Gateway and Payment Service, then use the CLI-provided signing secret in Payment Service and forward events:
 

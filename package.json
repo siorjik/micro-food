@@ -40,7 +40,7 @@
     "contracts:build": "pnpm --filter @food/contracts build",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "test:e2e": "pnpm --filter @food/api-gateway test:e2e",
+    "test:component": "pnpm --filter @food/api-gateway test:component",
     "docs:check": "node scripts/docs-check.mjs",
     "lint": "pnpm -r lint",
     "lint:fix": "pnpm -r --if-present lint:fix",

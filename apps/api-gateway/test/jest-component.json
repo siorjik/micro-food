@@ -2,8 +2,8 @@
   "moduleFileExtensions": ["js", "json", "ts"],
   "rootDir": ".",
   "testEnvironment": "node",
-  "testRegex": "\\.mocked-e2e-test\\.ts$",
-  "setupFiles": ["<rootDir>/setup-mock-env.mjs"],
+  "testRegex": "\\.component-test\\.ts$",
+  "setupFiles": ["<rootDir>/setup-component-env.mjs"],
   "maxWorkers": 1,
   "testTimeout": 10000,
   "extensionsToTreatAsEsm": [".ts"],
@@ -11,6 +11,6 @@
     "^(\\.{1,2}/.*)\\.js$": "$1"
   },
   "transform": {
-    "^.+\\.ts$": ["ts-jest", { "useESM": true, "tsconfig": "<rootDir>/tsconfig.e2e.json" }]
+    "^.+\\.ts$": ["ts-jest", { "useESM": true, "tsconfig": "<rootDir>/tsconfig.component.json" }]
   }
 }

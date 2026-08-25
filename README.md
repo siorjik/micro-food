@@ -1,6 +1,6 @@
 ---
 title: Micro Food
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - docs/README.md
@@ -161,7 +161,7 @@ The [documentation index](docs/README.md) is the canonical guide.
 | `pnpm dev:kitchen`    | Start Kitchen Service                  |
 | `pnpm build`          | Build every workspace                  |
 | `pnpm test`           | Run declared workspace unit tests      |
-| `pnpm test:e2e`       | Run mocked Gateway E2E tests           |
+| `pnpm test:component` | Run Gateway component tests            |
 | `pnpm docs:check`     | Validate docs and enforce review       |
 | `pnpm lint`           | Run workspace linters                  |
 | `pnpm lint:fix`       | Apply workspace lint fixes             |

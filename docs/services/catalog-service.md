@@ -2,7 +2,7 @@
 title: Catalog Service
 service: '@food/catalog-service'
 status: implemented
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - apps/catalog-service/src/**
@@ -122,7 +122,7 @@ pnpm dev:catalog
 pnpm --filter @food/catalog-service build
 ```
 
-The package declares Jest commands but currently has no matching unit tests. Catalog HTTP-to-gRPC behavior and authorization are covered by the Gateway E2E suite.
+The package declares Jest commands but currently has no matching unit tests. Catalog HTTP-to-gRPC behavior, authorization, validation, metadata forwarding, and Gateway error mapping are covered by the Gateway component test suite; Catalog Service itself is replaced by an in-memory boundary double.
 
 ## Source map
 

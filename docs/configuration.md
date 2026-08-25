@@ -1,6 +1,6 @@
 ---
 title: Configuration
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - apps/**/src/**
