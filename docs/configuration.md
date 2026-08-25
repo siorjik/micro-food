@@ -81,6 +81,8 @@ JWT_AUDIENCE=micro-food-api
 
 ```dotenv
 AUTH_GRPC_URL=0.0.0.0:5051
+METRICS_ENABLED=true
+METRICS_PORT=9091
 DATABASE_URL=postgresql://micro_food:micro_food@localhost:5432/micro_food
 RABBITMQ_URL=amqp://micro_food:micro_food@localhost:5672
 JWT_ACCESS_PRIVATE=<base64-private-key>
@@ -146,8 +148,8 @@ JWT_AUDIENCE=micro-food-api
 | Variable                         | Service scope                                | Required | Default                                            |
 | -------------------------------- | -------------------------------------------- | -------- | -------------------------------------------------- |
 | `PORT`                           | Gateway                                      | No       | `8080`                                             |
-| `METRICS_ENABLED`                | Gateway                                      | No       | `true`                                             |
-| `METRICS_PORT`                   | Gateway                                      | No       | `9091`                                             |
+| `METRICS_ENABLED`                | Gateway and Auth                             | No       | `true`                                             |
+| `METRICS_PORT`                   | Gateway and Auth                             | No       | `9091`                                             |
 | `AUTH_GRPC_URL`                  | Gateway client / Auth listener               | No       | Context-specific `localhost:5051` / `0.0.0.0:5051` |
 | `CATALOG_GRPC_URL`               | Gateway and Order clients / Catalog listener | No       | Context-specific port `5052`                       |
 | `ORDER_GRPC_URL`                 | Gateway client / Order listener              | No       | Context-specific port `5053`                       |

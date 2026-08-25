@@ -16,7 +16,7 @@ doc_sync:
 
 # gRPC contracts
 
-`@food/contracts` is the public gRPC interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually. RabbitMQ event contracts such as the payment lifecycle events and `order.paid.v1` are exported separately by `@food/messaging`. Structured log `event` names and Prometheus metric names describe operational observations only; they are not protobuf or RabbitMQ contract names and must not be consumed as application messages.
+`@food/contracts` is the public gRPC interface between applications. Source protobuf files live in `packages/contracts/proto`; generated TypeScript/NestJS files live in `packages/contracts/src/generated` and must not be edited manually. RabbitMQ event contracts such as the payment lifecycle events and `order.paid.v1` are exported separately by `@food/messaging`. Structured log `event` names, Prometheus metric names, and Auth's normalized gRPC method/status labels describe operational observations only; they are not protobuf or RabbitMQ contract names and must not be consumed as application messages.
 
 ## Contract files
 

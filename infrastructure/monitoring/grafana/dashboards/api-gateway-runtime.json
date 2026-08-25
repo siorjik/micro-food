@@ -45,7 +45,7 @@
       }
     ]
   },
-  "description": "Adapted from Grafana Labs dashboard 14058 revision 1 for the Micro Food API Gateway.",
+  "description": "Adapted from Grafana Labs dashboard 14058 revision 1 for instrumented Micro Food Node.js services.",
   "editable": true,
   "gnetId": 14058,
   "graphTooltip": 0,
@@ -1597,7 +1597,7 @@
     "refresh_intervals": ["5s", "10s", "30s", "1m", "5m", "15m", "30m", "1h", "2h", "1d"]
   },
   "timezone": "",
-  "title": "API Gateway Node.js Runtime",
+  "title": "Node.js Runtime",
   "uid": "micro-food-api-gateway-runtime",
   "version": 1
 }

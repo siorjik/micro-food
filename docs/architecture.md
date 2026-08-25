@@ -57,6 +57,8 @@ API Gateway -----> Redis (rate limits)
 
 Prometheus -----> API Gateway internal metrics listener
      |
+     +---------> Auth Service internal metrics listener
+     |
      +---------> Grafana dashboards
 
 API Gateway -----> Kitchen Service -----> kitchen schema
@@ -76,7 +78,7 @@ All services currently share one PostgreSQL database server and database, but sc
 
 Gateway assigns or validates `x-request-id`, returns it to the client, and propagates it through synchronous gRPC metadata. Each service restores the request context so its logs include the same identifier; Order forwards it to Catalog and Payment. Asynchronous workflows use their persisted domain and event identifiers rather than treating an HTTP request ID as durable tracing state. Order, Payment, shared RabbitMQ delivery, and Kitchen lifecycle logs expose namespaced event names plus identifiers and statuses as structured fields while preserving readable messages.
 
-The optional Compose monitoring profile runs Prometheus and Grafana without changing a domain ownership boundary. Prometheus currently scrapes only itself and Gateway's internal metrics listener. Gateway records bounded HTTP labels and default Node.js process metrics; Grafana reads those time series through its provisioned Prometheus data source. Metrics are operational observations and do not become gRPC, RabbitMQ, or database contracts.
+The optional Compose monitoring profile runs Prometheus and Grafana without changing a domain ownership boundary. Prometheus scrapes itself plus the internal Gateway and Auth listeners. Gateway records bounded HTTP metrics; Auth records bounded gRPC and authentication-outcome metrics; both expose default Node.js process metrics. Grafana reads those time series through its provisioned Prometheus data source. Metrics are operational observations and do not become gRPC, RabbitMQ, or database contracts.
 
 Payment Service owns the Stripe SDK, API secret key, webhook signing secret, and durable mapping between orders and Stripe PaymentIntents. API Gateway is the only public HTTP entry point, so it receives Stripe's raw webhook request and forwards the unchanged bytes plus `Stripe-Signature` header through gRPC. Payment Service verifies the signature and transactionally records managed lifecycle events before Gateway acknowledges the delivery.
 

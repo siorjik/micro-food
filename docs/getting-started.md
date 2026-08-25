@@ -69,7 +69,7 @@ Start the optional Prometheus and Grafana profile after the application configur
 pnpm monitoring:up
 ```
 
-This command starts the complete dependency path required by the Gateway, exposes Prometheus at [http://localhost:9090](http://localhost:9090), and exposes Grafana at [http://localhost:3000](http://localhost:3000). Sign in with the root `.env` Grafana credentials; the Prometheus data source and API Gateway dashboards are provisioned automatically. Run `pnpm monitoring:down` to stop and remove only the Prometheus and Grafana containers while retaining their named-volume data and the application containers.
+This command starts the complete dependency path required by the Gateway, exposes Prometheus at [http://localhost:9090](http://localhost:9090), and exposes Grafana at [http://localhost:3000](http://localhost:3000). Sign in with the root `.env` Grafana credentials; the Prometheus data source plus Gateway, Auth, and shared Node.js runtime dashboards are provisioned automatically. Run `pnpm monitoring:down` to stop and remove only the Prometheus and Grafana containers while retaining their named-volume data and the application containers.
 
 Start Drizzle Studio for every database-owning service:
 

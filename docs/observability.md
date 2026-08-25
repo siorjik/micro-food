@@ -24,20 +24,25 @@ doc_sync:
 
 ## Metrics
 
-API Gateway is the first instrumented application. It exposes Prometheus metrics through a dedicated HTTP listener on port `9091` by default. Compose does not publish this port; Prometheus reaches `api-gateway:9091/metrics` through the internal network. `METRICS_ENABLED` accepts `true` or `false` and defaults to `true`; `METRICS_PORT` accepts an integer from 1 through 65535 and defaults to `9091`. Invalid values fail startup.
+API Gateway and Auth Service expose Prometheus metrics through dedicated HTTP listeners on port `9091` by default. Compose does not publish these ports; Prometheus reaches `api-gateway:9091/metrics` and `auth-service:9091/metrics` through the internal network. In both applications, `METRICS_ENABLED` accepts `true` or `false` and defaults to `true`; `METRICS_PORT` accepts an integer from 1 through 65535 and defaults to `9091`. Invalid values fail startup.
 
 The registry includes the standard `prom-client` Node.js and process metrics plus:
 
-| Metric                               | Type      | Labels                                 |
-| ------------------------------------ | --------- | -------------------------------------- |
-| `food_http_requests_total`           | Counter   | `method`, `route`, `status_code`       |
-| `food_http_request_duration_seconds` | Histogram | `method`, `route`, `status_code`, `le` |
-| `food_http_requests_in_flight`       | Gauge     | None                                   |
-| `food_http_requests_aborted_total`   | Counter   | `method`, `route`                      |
+| Metric                                          | Type      | Labels                                 |
+| ----------------------------------------------- | --------- | -------------------------------------- |
+| `food_http_requests_total`                      | Counter   | `method`, `route`, `status_code`       |
+| `food_http_request_duration_seconds`            | Histogram | `method`, `route`, `status_code`, `le` |
+| `food_http_requests_in_flight`                  | Gauge     | None                                   |
+| `food_http_requests_aborted_total`              | Counter   | `method`, `route`                      |
+| `food_grpc_requests_total`                      | Counter   | `grpc_method`, `grpc_code`             |
+| `food_grpc_request_duration_seconds`            | Histogram | `grpc_method`, `grpc_code`, `le`       |
+| `food_grpc_requests_in_flight`                  | Gauge     | `grpc_method`                          |
+| `food_auth_operations_total`                    | Counter   | `operation`, `outcome`                 |
+| `food_auth_session_revocation_operations_total` | Counter   | `reason`                               |
 
-Routes are recorded as Nest/Express templates such as `/api/v1/orders/:id`. Unmatched paths use the fixed `unmatched` value. Request IDs, raw paths, IP addresses, customer IDs, order IDs, tokens, and PaymentIntent IDs are never metric labels.
+Gateway routes are recorded as Nest/Express templates such as `/api/v1/orders/:id`; unmatched paths use the fixed `unmatched` value. Auth gRPC method/status, operation/outcome, and revocation-reason labels are fixed bounded values. Request IDs, raw paths, IP addresses, customer or user IDs, session IDs, emails, tokens, and PaymentIntent IDs are never metric labels.
 
-Run `pnpm monitoring:up` to start the profiled Prometheus and Grafana services. Prometheus scrapes itself and Gateway every five seconds and keeps seven days of local data. Grafana provisions the Prometheus data source and two dashboards in the **Micro Food** folder: **API Gateway HTTP** and **API Gateway Node.js Runtime**. The runtime dashboard is a repository-pinned adaptation of Grafana Labs dashboard 14058 revision 1; it does not download mutable dashboard content during startup.
+Run `pnpm monitoring:up` to start the profiled Prometheus and Grafana services. Prometheus scrapes itself, Gateway, and Auth every five seconds and keeps seven days of local data. Grafana provisions the Prometheus data source and three dashboards in the **Micro Food** folder: **API Gateway HTTP**, **Auth Service**, and **Node.js Runtime**. The runtime dashboard covers both instrumented jobs and is a repository-pinned adaptation of Grafana Labs dashboard 14058 revision 1; it does not download mutable dashboard content during startup.
 
 ## Configuration
 

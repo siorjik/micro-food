@@ -20,6 +20,7 @@ import { RefreshDto } from './dto/refresh.dto'
 import { RegisterDto } from './dto/register.dto'
 import { UpdatePasswordDto } from './dto/update-password.dto'
 import { UpdateUserDto } from './dto/update-user.dto'
+import { recordAuthOperation, recordSessionRevocation } from '../auth-metrics'
 
 @Injectable()
 export class AuthService {
@@ -39,11 +40,14 @@ export class AuthService {
     })
 
     if (!user) {
+      recordAuthOperation('register', 'duplicate')
       throw new RpcException({
         code: status.ALREADY_EXISTS,
         message: 'A user with this email already exists'
       })
     }
+
+    recordAuthOperation('register', 'success')
 
     return {
       id: user.id,
@@ -58,6 +62,7 @@ export class AuthService {
     const user = await this.userRepository.findByEmail(request.email)
 
     if (!user || !(await verify(user.passwordHash, request.password))) {
+      recordAuthOperation('login', 'invalid_credentials')
       throw new RpcException({
         code: status.UNAUTHENTICATED,
         message: 'Invalid email or password'
@@ -74,6 +79,8 @@ export class AuthService {
       userAgent: request.userAgent,
       expiresAt: tokens.refreshTokenExpiresAt
     })
+
+    recordAuthOperation('login', 'success')
 
     return {
       user: {
@@ -96,6 +103,7 @@ export class AuthService {
     try {
       payload = await this.authTokenService.verifyRefreshToken(request.refreshToken)
     } catch {
+      recordAuthOperation('refresh', 'invalid_token')
       invalidRefreshToken()
     }
 
@@ -103,11 +111,14 @@ export class AuthService {
     const now = new Date()
 
     if (!session || session.userId !== payload.sub || session.revokedAt !== null || session.expiresAt <= now) {
+      recordAuthOperation('refresh', 'invalid_session')
       invalidRefreshToken()
     }
 
     if (!this.authTokenService.matchesRefreshToken(request.refreshToken, session.refreshTokenHash)) {
       await this.sessionRepository.revoke(session.id)
+      recordSessionRevocation('refresh_reuse')
+      recordAuthOperation('refresh', 'reuse_detected')
       invalidRefreshToken()
     }
 
@@ -115,6 +126,8 @@ export class AuthService {
 
     if (!user) {
       await this.sessionRepository.revoke(session.id)
+      recordSessionRevocation('refresh_user_missing')
+      recordAuthOperation('refresh', 'user_missing')
       invalidRefreshToken()
     }
 
@@ -130,10 +143,14 @@ export class AuthService {
 
       if (currentSession?.revokedAt === null && currentSession.expiresAt > now) {
         await this.sessionRepository.revoke(session.id)
+        recordSessionRevocation('refresh_rotation_conflict')
       }
 
+      recordAuthOperation('refresh', 'rotation_conflict')
       invalidRefreshToken()
     }
+
+    recordAuthOperation('refresh', 'success')
 
     return {
       accessToken: tokens.accessToken,
@@ -149,13 +166,18 @@ export class AuthService {
     try {
       payload = await this.authTokenService.verifyRefreshToken(request.refreshToken)
     } catch {
+      recordAuthOperation('logout', 'ignored')
       return { success: true }
     }
 
     const session = await this.sessionRepository.findById(payload.sid)
 
     if (session?.userId === payload.sub) {
-      await this.sessionRepository.revoke(session.id)
+      const revoked = await this.sessionRepository.revoke(session.id)
+      recordAuthOperation('logout', revoked ? 'revoked' : 'ignored')
+      if (revoked) recordSessionRevocation('logout')
+    } else {
+      recordAuthOperation('logout', 'ignored')
     }
 
     return { success: true }
@@ -168,6 +190,7 @@ export class AuthService {
     }
 
     if (Object.keys(input).length === 0) {
+      recordAuthOperation('update_user', 'invalid_input')
       throw new RpcException({
         code: status.INVALID_ARGUMENT,
         message: 'At least one of email or name is required'
@@ -178,8 +201,11 @@ export class AuthService {
       const user = await this.userRepository.update(userId, input)
 
       if (!user) {
+        recordAuthOperation('update_user', 'not_found')
         userNotFound()
       }
+
+      recordAuthOperation('update_user', 'success')
 
       return {
         id: user.id,
@@ -190,6 +216,7 @@ export class AuthService {
       }
     } catch (error: unknown) {
       if (isUniqueViolation(error)) {
+        recordAuthOperation('update_user', 'duplicate')
         throw new RpcException({
           code: status.ALREADY_EXISTS,
           message: 'A user with this email already exists'
@@ -204,10 +231,12 @@ export class AuthService {
     const user = await this.userRepository.findById(userId)
 
     if (!user) {
+      recordAuthOperation('update_password', 'not_found')
       userNotFound()
     }
 
     if (!(await verify(user.passwordHash, request.currentPassword))) {
+      recordAuthOperation('update_password', 'invalid_current_password')
       throw new RpcException({
         code: status.UNAUTHENTICATED,
         message: 'Current password is incorrect'
@@ -215,6 +244,7 @@ export class AuthService {
     }
 
     if (request.currentPassword === request.newPassword) {
+      recordAuthOperation('update_password', 'unchanged_password')
       throw new RpcException({
         code: status.INVALID_ARGUMENT,
         message: 'New password must be different from the current password'
@@ -224,10 +254,13 @@ export class AuthService {
     const success = await this.userRepository.updatePassword(userId, await hash(request.newPassword))
 
     if (!success) {
+      recordAuthOperation('update_password', 'not_found')
       userNotFound()
     }
 
     await this.sessionRepository.revokeAllByUserId(userId)
+    recordSessionRevocation('password_change')
+    recordAuthOperation('update_password', 'success')
 
     return { success }
   }

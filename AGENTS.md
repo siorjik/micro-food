@@ -106,7 +106,7 @@ Micro Food is a pnpm monorepo using NestJS applications and shared packages.
 - `apps/kitchen-service` owns kitchen tickets, preparation state, and the PostgreSQL `kitchen` schema.
 - `packages/contracts` owns protobuf contracts, generated gRPC types, access-token validation, and shared roles.
 - `packages/messaging` owns generic RabbitMQ connection, publishing, consumption/retry infrastructure, and shared event shapes.
-- `packages/observability` owns generic logging, redaction, and synchronous request-correlation infrastructure.
+- `packages/observability` owns generic logging, redaction, synchronous request-correlation, and Prometheus registry/listener infrastructure.
 - `packages/redis` owns generic NestJS Redis connection infrastructure, not feature behavior.
 
 Services may share one PostgreSQL database, but they must not query or import another service's schema. Cross-service data must travel through an explicit contract. Do not introduce cross-schema foreign keys.
@@ -198,6 +198,7 @@ pnpm --filter @food/kitchen-service db:migrate
 
 - Preserve readable lifecycle `message` text while exposing important Order, Payment, RabbitMQ-delivery, and Kitchen transitions as structured fields.
 - Use stable namespaced `event` values and consistent domain identifiers or statuses; keep high-cardinality IDs as fields rather than Loki labels.
+- Keep metric labels bounded. Never use request, user, session, token, email, or other unbounded identifiers as Prometheus labels.
 - Keep bootstrap and connection messages simple unless they need fields for a concrete operational query.
 - Never weaken the shared logger's redaction boundary or log secrets, authorization data, raw webhook data, or PaymentIntent client secrets.
 

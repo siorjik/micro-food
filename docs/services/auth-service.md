@@ -2,7 +2,7 @@
 title: Auth Service
 service: '@food/auth-service'
 status: implemented
-last_updated: 2026-08-24
+last_updated: 2026-08-25
 doc_sync:
   triggers:
     - apps/auth-service/src/**
@@ -138,6 +138,8 @@ Create `apps/auth-service/.env` locally.
 | Variable                    | Required | Default           | Description                        |
 | --------------------------- | -------- | ----------------- | ---------------------------------- |
 | `AUTH_GRPC_URL`             | No       | `0.0.0.0:5051`    | gRPC listen address                |
+| `METRICS_ENABLED`           | No       | `true`            | Enable the internal metrics server |
+| `METRICS_PORT`              | No       | `9091`            | Internal Prometheus listener port  |
 | `DATABASE_URL`              | Yes      | —                 | PostgreSQL connection URL          |
 | `JWT_ACCESS_PRIVATE`        | Yes      | —                 | Base64-encoded P-256 private key   |
 | `JWT_ACCESS_PUBLIC`         | Yes      | —                 | Matching base64-encoded public key |
@@ -146,7 +148,13 @@ Create `apps/auth-service/.env` locally.
 | `JWT_ISSUER`                | No       | `micro-food-auth` | Token issuer                       |
 | `JWT_AUDIENCE`              | No       | `micro-food-api`  | Token audience                     |
 
-The service connects to PostgreSQL during startup and fails fast if the connection or required configuration is unavailable. Shutdown hooks close the pool.
+The service connects to PostgreSQL during startup and fails fast if the connection or required configuration is unavailable. Invalid metrics settings also fail startup. Shutdown hooks close the pool.
+
+## Metrics
+
+Auth exposes default Node.js/process metrics plus gRPC handler counts, duration, and in-flight requests. It also records bounded outcomes for access-token checks, registration, login, refresh, logout, profile updates, password changes, and session-revocation operations. Metric labels contain only normalized method names, gRPC status names, operation names, outcomes, and revocation reasons; identity, session, request, email, and token values are excluded.
+
+In Compose, Prometheus reaches `auth-service:9091/metrics` over the internal network. Start the stack with `pnpm monitoring:up`, then open the provisioned **Auth Service** dashboard in Grafana. Use the shared **Node.js Runtime** dashboard with the `auth-service` job selected for process metrics.
 
 ## Development and testing
 

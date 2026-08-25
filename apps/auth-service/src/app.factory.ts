@@ -4,6 +4,7 @@ import { type MicroserviceOptions, Transport } from '@nestjs/microservices'
 import { AUTH_PROTO_PATH, AUTH_V1_PACKAGE_NAME } from '@food/contracts/auth'
 import { createServiceLogger, RequestContextInterceptor } from '@food/observability'
 import { AppModule } from './app.module'
+import { AuthGrpcMetricsInterceptor } from './auth-metrics'
 
 export async function createAuthService(): Promise<INestMicroservice> {
   const app = await NestFactory.createMicroservice<MicroserviceOptions>(AppModule, {
@@ -16,7 +17,7 @@ export async function createAuthService(): Promise<INestMicroservice> {
     }
   })
 
-  app.useGlobalInterceptors(new RequestContextInterceptor())
+  app.useGlobalInterceptors(new RequestContextInterceptor(), new AuthGrpcMetricsInterceptor())
 
   app.useGlobalPipes(
     new ValidationPipe({

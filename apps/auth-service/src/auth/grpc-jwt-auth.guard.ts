@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt'
 import { RpcException } from '@nestjs/microservices'
 import { status, type Metadata } from '@grpc/grpc-js'
 import { isAccessTokenPayload } from '@food/contracts/access-token'
+import { recordAuthOperation } from '../auth-metrics'
 import { AUTHENTICATED_USER_ID_METADATA, AUTHORIZATION_METADATA } from './grpc-auth.constants'
 
 @Injectable()
@@ -15,6 +16,7 @@ export class GrpcJwtAuthGuard implements CanActivate {
     const token = typeof authorization === 'string' ? authorization.match(/^Bearer (.+)$/)?.[1] : undefined
 
     if (!token) {
+      recordAuthOperation('access_check', 'rejected')
       unauthenticated()
     }
 
@@ -27,9 +29,11 @@ export class GrpcJwtAuthGuard implements CanActivate {
 
       metadata.remove(AUTHENTICATED_USER_ID_METADATA)
       metadata.set(AUTHENTICATED_USER_ID_METADATA, payload.sub)
+      recordAuthOperation('access_check', 'success')
 
       return true
     } catch {
+      recordAuthOperation('access_check', 'rejected')
       unauthenticated()
     }
   }

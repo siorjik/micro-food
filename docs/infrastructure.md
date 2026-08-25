@@ -24,7 +24,7 @@ doc_sync:
 
 # Infrastructure
 
-The root Compose stack runs PostgreSQL, Redis, RabbitMQ, all six applications, five one-shot migration jobs, and an optional catalog seed job on the shared `micro_food` network. An optional `monitoring` profile adds Prometheus and Grafana. Only the Gateway and infrastructure development ports are published to `127.0.0.1`; application gRPC and Gateway metrics listeners remain internal.
+The root Compose stack runs PostgreSQL, Redis, RabbitMQ, all six applications, five one-shot migration jobs, and an optional catalog seed job on the shared `micro_food` network. An optional `monitoring` profile adds Prometheus and Grafana. Only the Gateway and infrastructure development ports are published to `127.0.0.1`; application gRPC and the Gateway/Auth metrics listeners remain internal.
 
 ## Commands
 
@@ -97,7 +97,7 @@ Drizzle Studio services are opt-in through the `studio` profile and bind only to
 
 Feature-specific Redis behavior belongs outside `@food/redis`. The package provides generic connection infrastructure, Gateway owns throttling, and Kitchen owns its BullMQ queues and worker configuration.
 
-Applications write through the shared `@food/observability` logger to stdout and stderr. Production output is structured JSON; local host output remains readable. Order, Payment, RabbitMQ delivery, and Kitchen lifecycle records include stable event names and parsed identifiers, statuses, retry counts, timing, or safe error summaries where applicable. The same package supplies a reusable Prometheus registry and internal scrape server. Gateway currently exposes default Node.js process metrics and bounded-label HTTP metrics on internal port `9091`; that port is not published to the host. The optional Prometheus service scrapes the Gateway every five seconds and retains seven days in a named volume. Grafana provisions the Prometheus data source, a Micro Food HTTP dashboard, and an adapted pinned Grafana Labs Node.js runtime dashboard from `infrastructure/monitoring`. This repository still does not add a log collector or persistent application log files. See [Logging, metrics, and request correlation](observability.md) for conventions and redaction behavior.
+Applications write through the shared `@food/observability` logger to stdout and stderr. Production output is structured JSON; local host output remains readable. Order, Payment, RabbitMQ delivery, and Kitchen lifecycle records include stable event names and parsed identifiers, statuses, retry counts, timing, or safe error summaries where applicable. The same package supplies a reusable Prometheus registry and internal scrape server. Gateway exposes bounded HTTP metrics and Auth exposes bounded gRPC and authentication-outcome metrics; both also expose default Node.js process metrics on their container-local port `9091`, which is not published to the host. Prometheus scrapes both applications every five seconds and retains seven days in a named volume. Grafana provisions the Prometheus data source, Gateway HTTP and Auth dashboards, and an adapted pinned Grafana Labs Node.js runtime dashboard from `infrastructure/monitoring`. This repository still does not add a log collector or persistent application log files. See [Logging, metrics, and request correlation](observability.md) for conventions and redaction behavior.
 
 ## Operational notes
 

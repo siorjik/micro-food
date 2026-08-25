@@ -30,7 +30,7 @@ pnpm test:component
 
 `pnpm test` recursively runs declared package-level Jest scripts. It currently fails because Gateway, Auth, and Catalog declare unit-test scripts but contain no matching tests. Order Service declares no test script.
 
-`pnpm test:component` runs the fast Gateway component test suite. It starts the real NestJS HTTP application, including HTTP metrics collection, request logging, routing, validation, JWT authentication, role guards, cookie handling, gRPC error mapping, throttling behavior, Swagger setup, and raw Stripe webhook handling used by the production bootstrap. The dedicated metrics listener belongs to `main.ts` and is not opened by component tests. Redis and all downstream gRPC services are deterministic in-memory test doubles, so this command does not require Docker, PostgreSQL, Redis, RabbitMQ, Prometheus, Grafana, or Stripe.
+`pnpm test:component` runs the fast Gateway component test suite. It starts the real NestJS HTTP application, including HTTP metrics collection, request logging, routing, validation, JWT authentication, role guards, cookie handling, gRPC error mapping, throttling behavior, Swagger setup, and raw Stripe webhook handling used by the production bootstrap. Dedicated Gateway and Auth metrics listeners belong to their `main.ts` bootstraps and are not opened by component tests. Redis and all downstream gRPC services are deterministic in-memory test doubles, so this command does not require Docker, PostgreSQL, Redis, RabbitMQ, Prometheus, Grafana, or Stripe.
 
 ## Continuous integration
 
@@ -83,6 +83,7 @@ Gateway component test coverage currently consists of 32 tests across five suite
 - No Kitchen Service test command or local tests.
 - Migrations, SQL transactions, `SKIP LOCKED`, publisher confirms, RabbitMQ retries/dead letters, and BullMQ are not exercised against real infrastructure.
 - Domain lifecycle event names and structured field values are compiled and linted but do not yet have dedicated automated assertions.
+- Auth's gRPC and authentication-outcome metrics are compile-checked and live-smoke-tested through Compose, but do not yet have dedicated automated assertions.
 - Downstream services, real gRPC serialization and transport, and Kitchen Service workers are not started by the component suite.
 - The Redis Lua throttling algorithm and actual limit exhaustion are not exercised against Redis; the suite verifies Gateway behavior against scripted storage results.
 - Production-only refresh-cookie configuration does not have a dedicated automated assertion.

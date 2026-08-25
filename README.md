@@ -65,7 +65,7 @@ pnpm compose:up
 pnpm compose:seed
 ```
 
-Compose starts PostgreSQL, Redis, RabbitMQ, the six applications, and one-shot migration containers. The seed command adds the idempotent starter catalog. Verify the Gateway at [http://localhost:8080/api/v1/auth/check](http://localhost:8080/api/v1/auth/check); Swagger UI is at [http://localhost:8080/docs](http://localhost:8080/docs). Start the optional Prometheus and Grafana profile with `pnpm monitoring:up`, then open Grafana at [http://localhost:3000](http://localhost:3000).
+Compose starts PostgreSQL, Redis, RabbitMQ, the six applications, and one-shot migration containers. The seed command adds the idempotent starter catalog. Verify the Gateway at [http://localhost:8080/api/v1/auth/check](http://localhost:8080/api/v1/auth/check); Swagger UI is at [http://localhost:8080/docs](http://localhost:8080/docs). Start the optional Prometheus and Grafana profile with `pnpm monitoring:up`, then open the provisioned Gateway, Auth, and Node.js dashboards in Grafana at [http://localhost:3000](http://localhost:3000).
 
 Start containerized Drizzle Studio instances for all five owned database schemas with `pnpm compose:studio`. Open Auth, Catalog, Order, Payment, or Kitchen through the links in [Database and migrations](docs/database-and-migrations.md). Stop the Studio containers with `pnpm compose:studio:stop`.
 
