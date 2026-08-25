@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -39,6 +41,9 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Validate documentation
+        env:
+          DOCS_CHECK_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          DOCS_CHECK_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: pnpm docs:check
 
       - name: Check formatting

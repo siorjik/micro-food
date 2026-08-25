@@ -61,7 +61,7 @@ For every task that changes repository files:
 4. Review every matched document using its `doc_sync.instructions` checklist.
 5. Update descriptions, commands, tables, examples, limitations, and links when behavior or structure changed.
 6. Set `last_updated` to the current repository-local date whenever a document changes materially.
-7. `pnpm docs:check` fails while a triggered document is unchanged. Review the reported changed paths and instructions, then update affected documentation and its `last_updated` date.
+7. `pnpm docs:check` fails while a triggered document is unchanged. Locally it checks uncommitted paths; CI also checks the complete event commit range supplied through `DOCS_CHECK_BASE_SHA` and `DOCS_CHECK_HEAD_SHA`. Review the reported changed paths and instructions, then update affected documentation and its `last_updated` date.
 8. If a document is changed directly, review its incoming and outgoing links and update its date.
 9. Before finishing, repeat trigger matching against the final changed-file list because documentation edits can trigger the index or pointer documents.
 

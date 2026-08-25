@@ -5,22 +5,29 @@ import { fileURLToPath } from 'node:url'
 
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const ignoredDirectories = new Set(['.git', 'coverage', 'dist', 'node_modules'])
+const emptyTree = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+const repositoryTimeZone = 'Europe/Kyiv'
 const errors = []
 const documents = findMarkdownFiles(repositoryRoot).map(readDocument)
 
 validateDocuments(documents)
 failIfErrors()
 
-const changedPaths = getChangedPaths()
-validateChangedDocumentDates(documents, changedPaths)
+const changes = getChanges()
+const changedPaths = changes.paths
+validateChangedDocumentDates(documents, changes.workingTreePaths)
 failIfErrors()
 const triggeredDocuments = findTriggeredDocuments(documents, changedPaths)
 
 console.log(`✅ Documentation validation passed (${documents.length} Markdown files).`)
 
 if (changedPaths.length === 0) {
-  console.log('ℹ️ No Git working-tree changes; no documentation review is required.')
+  console.log('ℹ️ No Git working-tree or committed comparison changes; no documentation review is required.')
   process.exit(0)
+}
+
+if (changes.comparison) {
+  console.log(`🔍 Compared commits ${shortRef(changes.comparison.base)}..${shortRef(changes.comparison.head)}.`)
 }
 
 console.log(
@@ -269,7 +276,20 @@ function validateLinks(document) {
   }
 }
 
-function getChangedPaths() {
+function getChanges() {
+  const workingTreePaths = getWorkingTreeChangedPaths()
+  const comparison = getComparison()
+  const committedPaths = comparison ? getCommittedChangedPaths(comparison) : []
+
+  return {
+    paths: [...new Set([...workingTreePaths, ...committedPaths])].sort(),
+    workingTreePaths,
+    committedPaths,
+    comparison
+  }
+}
+
+function getWorkingTreeChangedPaths() {
   let output
 
   try {
@@ -307,14 +327,98 @@ function getChangedPaths() {
   return [...paths].sort()
 }
 
-function validateChangedDocumentDates(items, changedPaths) {
+function getComparison() {
+  const requestedBase = process.env.DOCS_CHECK_BASE_SHA?.trim()
+  const requestedHead = process.env.DOCS_CHECK_HEAD_SHA?.trim()
+
+  if (!requestedBase && !requestedHead && process.env.CI !== 'true') {
+    return undefined
+  }
+
+  const head = requestedHead || 'HEAD'
+
+  if (!gitObjectExists(`${head}^{commit}`)) {
+    errors.push(`documentation comparison head is not available: ${head}`)
+    return undefined
+  }
+
+  if (requestedBase && /^0+$/.test(requestedBase)) {
+    return { base: emptyTree, head }
+  }
+
+  if (requestedBase) {
+    if (!gitObjectExists(`${requestedBase}^{commit}`)) {
+      errors.push(`documentation comparison base is not available: ${requestedBase}`)
+      return undefined
+    }
+
+    return { base: requestedBase, head }
+  }
+
+  const parent = `${head}^`
+  return {
+    base: gitObjectExists(`${parent}^{commit}`) ? parent : emptyTree,
+    head
+  }
+}
+
+function gitObjectExists(reference) {
+  try {
+    execFileSync('git', ['rev-parse', '--verify', '--quiet', reference], {
+      cwd: repositoryRoot,
+      stdio: 'ignore'
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+function getCommittedChangedPaths({ base, head }) {
+  let output
+
+  try {
+    output = execFileSync('git', ['diff', '--name-status', '-z', '--find-renames', base, head, '--'], {
+      cwd: repositoryRoot,
+      encoding: 'utf8'
+    })
+  } catch (error) {
+    errors.push(`unable to inspect committed Git changes: ${error instanceof Error ? error.message : String(error)}`)
+    return []
+  }
+
+  const entries = output.split('\0')
+  const paths = new Set()
+
+  for (let index = 0; index < entries.length;) {
+    const status = entries[index++]
+
+    if (!status) continue
+
+    const path = entries[index++]
+    if (path) paths.add(normalizePath(path))
+
+    if (/^[RC]/.test(status)) {
+      const destination = entries[index++]
+      if (destination) paths.add(normalizePath(destination))
+    }
+  }
+
+  return [...paths].sort()
+}
+
+function validateChangedDocumentDates(items, workingTreePaths) {
   const today = formatLocalDate(new Date())
 
   for (const document of items) {
-    if (changedPaths.includes(document.path) && document.lastUpdated !== today) {
-      errors.push(`${document.path}: changed Markdown must set last_updated to ${today}`)
+    if (workingTreePaths.includes(document.path) && document.lastUpdated !== today) {
+      errors.push(`${document.path}: uncommitted Markdown changes must set last_updated to ${today}`)
     }
   }
+}
+
+function shortRef(reference) {
+  return /^[0-9a-f]{40}$/i.test(reference) ? reference.slice(0, 12) : reference
 }
 
 function findTriggeredDocuments(items, changedPaths) {
@@ -372,10 +476,15 @@ function isValidDate(value) {
 }
 
 function formatLocalDate(date) {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
+  const parts = new Intl.DateTimeFormat('en', {
+    timeZone: repositoryTimeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(date)
+  const readPart = (type) => parts.find((part) => part.type === type)?.value
+
+  return `${readPart('year')}-${readPart('month')}-${readPart('day')}`
 }
 
 function toRepositoryPath(absolutePath) {

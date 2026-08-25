@@ -58,4 +58,4 @@ Validate metadata, dates, trigger paths, relative links, and the current Git cha
 pnpm docs:check
 ```
 
-The command fails on structural documentation errors, a changed Markdown file without today's `last_updated` date, or a source change that triggers an unchanged document. For each unchanged document, it reports the matching changed paths, trigger patterns, and review instructions. It does not rewrite documentation or decide whether prose remains accurate.
+The command always validates documentation structure and links. Locally it compares uncommitted Git paths and requires uncommitted Markdown changes to use today's repository-local `last_updated` date. In CI it additionally compares the event's base and head commits, so trigger enforcement still works after changes have been committed. Pull requests use the complete base-to-head diff, pushes use the pre-push-to-new-head range, and manual CI runs fall back to the latest commit. For each unchanged triggered document, it reports the matching paths, trigger patterns, and review instructions. It does not rewrite documentation or decide whether prose remains accurate.
