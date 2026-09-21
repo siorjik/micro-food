@@ -1,6 +1,6 @@
 ---
 title: Micro Food Agent Instructions
-last_updated: 2026-08-25
+last_updated: 2026-09-21
 doc_sync:
   triggers:
     - AGENTS.md
@@ -93,6 +93,16 @@ When adding or reorganizing code:
 - Keep examples runnable from the repository root unless explicitly labeled otherwise.
 - After documentation changes, run Prettier on the touched Markdown files and check for broken relative links.
 - Run `pnpm docs:check` after every file-changing task. Resolve every triggered review it reports before finishing.
+
+### Documentation editor agent
+
+- Use the `docs_editor` agent for documentation audits, requested documentation edits, and documentation synchronization after implementation changes. Its personal configuration lives at `~/.codex/agents/docs_editor.toml`; it is not bundled with this repository. If the agent is unavailable, the primary agent must perform the same workflow directly.
+- Give the agent the task scope, the exact changed-file list or comparison range, relevant implementation context, and explicit ownership of the documents it may edit. State whether the task is review-only or authorizes edits.
+- The agent must read this file and the documentation index, verify claims against source code, contracts, configuration, migrations, and tests, and follow the trigger workflow and quality rules above.
+- For review-only requests, return findings with document and supporting source references without editing files. For authorized updates, edit the canonical documentation, synchronize metadata and links, and run the required documentation and formatting checks.
+- Keep runtime code, contracts, migrations, dependencies, and CI outside the documentation agent's edit scope. Report implementation defects to the primary agent.
+- The agent is not alone in the workspace: preserve user and other-agent changes, avoid concurrent edits to the same documents, and synchronize against the final implementation before completing the task.
+- Return affected files, findings or corrections, checks actually run, and unresolved gaps. The primary agent must review the result and confirm the final changed-file list satisfies the completion checklist.
 
 ## Architecture boundaries
 

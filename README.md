@@ -1,6 +1,6 @@
 ---
 title: Micro Food
-last_updated: 2026-08-25
+last_updated: 2026-09-21
 doc_sync:
   triggers:
     - docs/README.md
@@ -69,10 +69,11 @@ Compose starts PostgreSQL, Redis, RabbitMQ, the six applications, and one-shot m
 
 Start containerized Drizzle Studio instances for all five owned database schemas with `pnpm compose:studio`. Open Auth, Catalog, Order, Payment, or Kitchen through the links in [Database and migrations](docs/database-and-migrations.md). Stop the Studio containers with `pnpm compose:studio:stop`.
 
-For host-based application development, start only the infrastructure and then use the existing development runner:
+For host-based application development, complete the [host setup](docs/getting-started.md#run-applications-on-the-host), including application configuration and migrations, then build the host workspaces and use the development runner:
 
 ```bash
 pnpm infra:up
+pnpm build
 pnpm monitoring:dev:up
 pnpm dev
 ```
@@ -99,9 +100,11 @@ Unlike the Compose command, build-cache cleanup is global: it removes unused cac
 
 ## Test a payment with Swagger
 
-Until a client application integrates Stripe.js, use Swagger for the application requests and Stripe CLI only to simulate the browser confirmation:
+Until a client application integrates Stripe.js, use Swagger for the application requests and Stripe CLI for local webhook forwarding and to simulate the browser confirmation:
 
-1. Open [Swagger UI](http://localhost:8080/docs), register or log in, and copy the returned access token.
+For the Compose stack, first configure and keep running [local Stripe webhook forwarding](docs/getting-started.md#forward-stripe-webhooks-to-compose). Payment Service must use that listener's signing secret; recreate its container after changing the environment file. Without forwarding, confirming a payment will not update the local order.
+
+1. Open [Swagger UI](http://localhost:8080/docs), register if needed, then log in and copy the returned access token. Registration returns the user profile only.
 2. Select **Authorize** and enter the access token. Swagger adds the `Bearer` prefix.
 3. Use `GET /api/v1/catalog/menu` to choose a menu-item ID.
 4. Create an order with `POST /api/v1/orders`:
@@ -151,29 +154,29 @@ The [documentation index](docs/README.md) is the canonical guide.
 
 ## Common commands
 
-| Command                    | Purpose                                  |
-| -------------------------- | ---------------------------------------- |
-| `pnpm compose:up`          | Build and start the complete stack       |
-| `pnpm compose:seed`        | Seed the containerized starter catalog   |
-| `pnpm compose:logs`        | Follow complete-stack container logs     |
-| `pnpm compose:down`        | Stop the complete stack                  |
-| `pnpm compose:studio`      | Start all five Drizzle Studio UIs        |
-| `pnpm monitoring:up`       | Monitor containerized Gateway and Auth   |
-| `pnpm monitoring:down`     | Remove Prometheus and Grafana containers |
-| `pnpm monitoring:dev:up`   | Monitor host-run Gateway and Auth        |
-| `pnpm monitoring:dev:down` | Remove development monitoring containers |
-| `pnpm dev`                 | Start all applications and Stripe CLI    |
-| `pnpm dev:apps`            | Start applications without Stripe CLI    |
-| `pnpm dev:payments`        | Start Gateway, Payment, and Stripe CLI   |
-| `pnpm dev:kitchen`         | Start Kitchen Service                    |
-| `pnpm build`               | Build every workspace                    |
-| `pnpm test`                | Run declared workspace unit tests        |
-| `pnpm test:component`      | Run Gateway component tests              |
-| `pnpm docs:check`          | Validate docs and change-trigger reviews |
-| `pnpm lint`                | Run workspace linters                    |
-| `pnpm lint:fix`            | Apply workspace lint fixes               |
-| `pnpm format:check`        | Check repository formatting              |
-| `pnpm infra:up`            | Start only PostgreSQL, Redis, RabbitMQ   |
-| `pnpm infra:down`          | Stop local infrastructure                |
+| Command                    | Purpose                                        |
+| -------------------------- | ---------------------------------------------- |
+| `pnpm compose:up`          | Build and start the complete stack             |
+| `pnpm compose:seed`        | Seed the containerized starter catalog         |
+| `pnpm compose:logs`        | Follow complete-stack container logs           |
+| `pnpm compose:down`        | Stop the complete stack                        |
+| `pnpm compose:studio`      | Start all five Drizzle Studio UIs              |
+| `pnpm monitoring:up`       | Monitor containerized Gateway and Auth         |
+| `pnpm monitoring:down`     | Remove Prometheus and Grafana containers       |
+| `pnpm monitoring:dev:up`   | Monitor host-run Gateway and Auth              |
+| `pnpm monitoring:dev:down` | Remove development monitoring containers       |
+| `pnpm dev`                 | Start all applications and Stripe CLI          |
+| `pnpm dev:apps`            | Start applications without Stripe CLI          |
+| `pnpm dev:payments`        | Start Gateway, Payment, and Stripe CLI         |
+| `pnpm dev:kitchen`         | Start Kitchen Service                          |
+| `pnpm build`               | Build every workspace                          |
+| `pnpm test`                | Run declared workspace unit tests              |
+| `pnpm test:component`      | Run Gateway component tests                    |
+| `pnpm docs:check`          | Validate docs and change-trigger reviews       |
+| `pnpm lint`                | Run workspace linters                          |
+| `pnpm lint:fix`            | Apply workspace lint fixes                     |
+| `pnpm format:check`        | Check repository formatting                    |
+| `pnpm infra:up`            | Start only PostgreSQL, Redis, RabbitMQ         |
+| `pnpm infra:down`          | Remove the Compose stack; retain named volumes |
 
 New runnable services belong under `apps/`; shared contracts and runtime libraries belong under `packages/`.

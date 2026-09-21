@@ -1,6 +1,6 @@
 ---
 title: Architecture
-last_updated: 2026-08-25
+last_updated: 2026-09-21
 doc_sync:
   triggers:
     - apps/**/src/**
@@ -62,8 +62,8 @@ Prometheus -----> API Gateway internal metrics listener
      +---------> Grafana dashboards
 
 API Gateway -----> Kitchen Service -----> kitchen schema
-       |
-       +-----------> BullMQ / Redis (simulated preparation delays)
+                       |
+                       +-----> BullMQ / Redis (simulated preparation delays)
 
 Order Service -----> Payment Service -----> payment schema -----> Stripe API
 

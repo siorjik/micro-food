@@ -1,6 +1,6 @@
 ---
 title: Documentation Index
-last_updated: 2026-08-25
+last_updated: 2026-09-21
 doc_sync:
   triggers:
     - docs/**/*.md
@@ -21,7 +21,9 @@ Repository-wide instructions for coding agents are defined in [AGENTS.md](../AGE
 
 ## Start here
 
-- [Getting started](getting-started.md) — prerequisites, local setup, migrations, seed, and startup.
+- [Getting started](getting-started.md) — prerequisites, Compose and host setup, migrations, seed, and startup.
+- [Host application startup](getting-started.md#start-applications) — required workspace build and development commands.
+- [Stripe webhook forwarding for Compose](getting-started.md#forward-stripe-webhooks-to-compose) — listener setup, signing secret, and Payment container recreation.
 - [Architecture](architecture.md) — service boundaries and request flows.
 - [Configuration](configuration.md) — application environment variables and JWT keys.
 
